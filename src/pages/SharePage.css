@@ -1,0 +1,51 @@
+.share-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.share-card-heading {
+  display: flex;
+  min-height: 4.5rem;
+  align-items: center;
+  gap: .65rem;
+  border-bottom-color: var(--category-highlight);
+  background: var(--category-surface);
+  color: var(--category-accent);
+}
+
+.share-card-heading::before {
+  content: '';
+  flex: 0 0 .25rem;
+  height: 1.1em;
+  border-radius: 1rem;
+  background: currentColor;
+}
+
+.share-card-heading h2 {
+  font-size: inherit;
+}
+
+.share-card-add-icon {
+  display: grid;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  margin-inline-start: auto;
+  place-items: center;
+  border: 1px solid var(--category-highlight);
+  border-radius: .65rem;
+  background: white;
+  color: inherit;
+  opacity: 1;
+}
+
+.share-card .share-card-fields {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: .75rem;
+}
+
+.share-notes {
+  grid-column: 1 / -1;
+}

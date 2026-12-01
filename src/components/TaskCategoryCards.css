@@ -31,8 +31,8 @@
 }
 
 .task-category-card[data-tone="pink"] {
-  --category-surface: #fff3f7;
-  --category-highlight: #f9e6ee;
+  --category-surface: #fff3eb;
+  --category-highlight: #fae5d7;
   --category-accent: #934964;
 }
 
@@ -42,21 +42,24 @@
   --category-accent: #306c50;
 }
 
-.task-category-card[data-tone="yellow"] {
+.task-category-card[data-tone="yellow"],
+.share-card[data-tone="yellow"] {
   --category-surface: #fff9ea;
   --category-highlight: #faedca;
   --category-accent: #825319;
 }
 
-.task-category-card[data-tone="blue"] {
+.task-category-card[data-tone="blue"],
+.share-card[data-tone="blue"] {
   --category-surface: #eff6fd;
   --category-highlight: #deebfa;
   --category-accent: #395b77;
 }
 
-.task-category-card[data-tone="peach"] {
-  --category-surface: #fff3eb;
-  --category-highlight: #fae5d7;
+.task-category-card[data-tone="peach"],
+.share-card[data-tone="peach"] {
+  --category-surface: #fff3f7;
+  --category-highlight: #f9e6ee;
   --category-accent: #8b4d34;
 }
 

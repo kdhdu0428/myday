@@ -15,6 +15,7 @@ function getCurrentPage() {
     case 'share': return <SharePage />
     case 'tasks': return <TaskListPage />
     case 'task-register':
+      if (params.get('step') === '3') return <SharePage />
       return params.get('step') === '2' ? <TaskRegistrationDetailsPage /> : <TaskRegistrationPage />
     case 'diary': return <DiaryPage />
     case 'calendar': return <CalendarPage />
