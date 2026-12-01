@@ -117,6 +117,10 @@ a.menu-item { text-decoration: none; }
   color: #9a5c14;
 }
 
+.weather-icon[data-icon="cloud"] { background: #eef0f2; color: #606b77; }
+
+.weather-icon[data-icon="droplet"] { background: #e1f3ff; color: #2670a4; }
+
 .weather-icon svg { width: 2.5rem; height: 2.5rem; }
 
 .summary-header, .progress-label, .entry-heading {
@@ -133,6 +137,8 @@ a.menu-item { text-decoration: none; }
 .tasks { background: #e6f5ed; color: #306c50; }
 
 .diary, .more-button { background: #f2ecfa; color: #634586; }
+
+.more-button-tasks { background: #e6f5cc; color: #000; }
 
 .task-stats { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 

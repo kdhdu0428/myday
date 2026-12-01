@@ -11,11 +11,16 @@ export type DiaryEntry = {
 
 export const sampleDate = '2026-12-01'
 
-export const sampleWeather = {
+export const weatherIcons = {
+  맑음: 'sun',
+  흐림: 'cloud',
+  비: 'droplet',
+} as const satisfies Record<string, IconName>
+
+export const sampleWeather: { temperature: number; condition: keyof typeof weatherIcons } = {
   temperature: 8,
   condition: '맑음',
-  icon: 'sun',
-} as const
+}
 
 export const tasks: Task[] = [
   { completed: true },

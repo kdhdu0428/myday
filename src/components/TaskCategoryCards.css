@@ -62,7 +62,7 @@
 
 .task-category-card .icon-box {
   margin-bottom: .2rem;
-  background: var(--category-highlight);
+  background: #fff;
   color: var(--category-accent);
 }
 

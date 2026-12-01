@@ -16,6 +16,8 @@ const shapes = {
   users: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-15a3 3 0 0 1 0 6m2 3a4 4 0 0 1 3 4v2" /></>,
   chart: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M8 16v-2m4 2v-5m4 5V8" /></>,
   sun: <><circle cx="12" cy="12" r="4.5" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" /></>,
+  cloud: <path d="M7 18a4 4 0 1 1 .5-8A5.5 5.5 0 0 1 18 11a3.5 3.5 0 0 1-.5 7H7Z" />,
+  droplet: <path d="M12 3c-2 3.5-6 7-6 11a6 6 0 0 0 12 0c0-4-4-7.5-6-11Z" />,
 }
 
 export type IconName = keyof typeof shapes

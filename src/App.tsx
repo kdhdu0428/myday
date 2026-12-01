@@ -2,7 +2,7 @@ import { Header } from './components/Header'
 import { Icon } from './components/Icon'
 import { DiaryCard, TasksCard } from './components/SummaryCards'
 import { TaskCategoryCards } from './components/TaskCategoryCards'
-import { diaryEntries, sampleDate, sampleWeather, tasks } from './data/home'
+import { diaryEntries, sampleDate, sampleWeather, tasks, weatherIcons } from './data/home'
 import './App.css'
 
 const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
@@ -11,6 +11,8 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
 })
 
 function App() {
+  const weatherIcon = weatherIcons[sampleWeather.condition]
+
   return (
     <>
       <Header />
@@ -29,7 +31,7 @@ function App() {
               <p className="temperature">{sampleWeather.temperature}°C</p>
               <p className="weather-condition">{sampleWeather.condition}</p>
             </div>
-            <span className="weather-icon"><Icon name={sampleWeather.icon} /></span>
+            <span className="weather-icon" data-icon={weatherIcon}><Icon name={weatherIcon} /></span>
           </section>
         </div>
         <TaskCategoryCards />

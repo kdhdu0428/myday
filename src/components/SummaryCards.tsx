@@ -15,7 +15,7 @@ function SummaryHeader({ section }: { section: 'tasks' | 'diary' }) {
         <span className={`icon-box ${section}`}><Icon name={section} /></span>
         <h2 id={`${section}-title`}>{title}</h2>
       </div>
-      <button type="button" className="more-button" aria-label={`${title} 더보기`}
+      <button type="button" className={`more-button more-button-${section}`} aria-label={`${title} 더보기`}
         aria-disabled="true">
         더보기
       </button>
