@@ -127,7 +127,13 @@ export function TaskListPage() {
                       setCompletionById((previous) => ({ ...previous, [id]: checked }))
                     }} />
                   <div className="task-row-content">
-                    <h2>{title}</h2>
+                    <div className="task-row-heading">
+                      <h2>{title}</h2>
+                      <a href="?view=task-register&step=2" className="task-detail" aria-label={title + ' 상세보기'}>
+                        상세보기
+                        <Icon name="chevronRight" />
+                      </a>
+                    </div>
                     <time dateTime={date}>{dateFormatter.format(new Date(date))}</time>
                     {details && <p className="task-row-details">{details}</p>}
                   </div>
@@ -140,9 +146,6 @@ export function TaskListPage() {
                         <span>{progress}%</span>
                       </div>
                     )}
-                    <button type="button" className="task-detail" aria-label={title + ' 상세 보기'} disabled>
-                      <Icon name="chevronRight" />
-                    </button>
                     {!hideDeleteButtons && (
                       <button type="button" className="task-delete" aria-label={title + ' 삭제'}
                         onClick={() => removeTask(id)}>

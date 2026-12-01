@@ -1,0 +1,108 @@
+.task-categories { margin-bottom: 1.25rem; }
+
+.task-categories h2 {
+  margin-bottom: .75rem;
+  font-size: 1.15rem;
+  letter-spacing: -.035em;
+}
+
+.task-category-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.card.task-category-card {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: .4rem;
+  background: var(--category-surface);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+
+.task-category-card[data-tone="purple"] {
+  --category-surface: #faf5ff;
+  --category-highlight: #eee3fb;
+  --category-accent: #644397;
+}
+
+.task-category-card[data-tone="pink"] {
+  --category-surface: #fff3f7;
+  --category-highlight: #f9e6ee;
+  --category-accent: #934964;
+}
+
+.task-category-card[data-tone="green"] {
+  --category-surface: #f0f8f3;
+  --category-highlight: #dff1e7;
+  --category-accent: #306c50;
+}
+
+.task-category-card[data-tone="yellow"] {
+  --category-surface: #fff9ea;
+  --category-highlight: #faedca;
+  --category-accent: #825319;
+}
+
+.task-category-card[data-tone="blue"] {
+  --category-surface: #eff6fd;
+  --category-highlight: #deebfa;
+  --category-accent: #395b77;
+}
+
+.task-category-card[data-tone="peach"] {
+  --category-surface: #fff3eb;
+  --category-highlight: #fae5d7;
+  --category-accent: #8b4d34;
+}
+
+.task-category-card .icon-box {
+  margin-bottom: .2rem;
+  background: var(--category-highlight);
+  color: var(--category-accent);
+}
+
+.task-category-title { font-weight: 700; overflow-wrap: anywhere; }
+
+.task-category-count {
+  color: var(--category-accent);
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.task-category-count > span { margin-inline-start: .2em; font-size: .9rem; }
+
+.task-category-card[aria-pressed="true"] {
+  background: var(--category-highlight);
+  border-color: var(--category-accent);
+}
+
+.task-category-card:focus-visible {
+  outline: 2px solid var(--category-accent);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .task-category-card:hover {
+    border-color: var(--category-accent);
+    box-shadow: 0 .45rem 1.2rem #352c4920;
+  }
+}
+
+@media (max-width: 43rem) {
+  .task-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .task-categories { margin-bottom: 1rem; }
+}
+
+@media (max-width: 23rem) {
+  .task-category-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.task-category-card { transition: none; }
+}

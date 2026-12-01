@@ -1,3 +1,5 @@
+import type { IconName } from '../components/Icon'
+
 export type Task = { completed: boolean }
 
 export type DiaryEntry = {
@@ -22,6 +24,21 @@ export const tasks: Task[] = [
   { completed: false },
   { completed: false },
 ]
+
+export const taskCategories = [
+  { id: 'today', title: '오늘 할 일', count: 2, icon: 'tasks', tone: 'purple' },
+  { id: 'tomorrow', title: '내일 할 일', count: 1, icon: 'calendarNext', tone: 'pink' },
+  { id: 'weekly', title: '주간 할 일', count: 5, icon: 'calendar', tone: 'green' },
+  { id: 'priority', title: '핵심 업무', count: 2, icon: 'star', tone: 'yellow' },
+  { id: 'shared', title: '공유 일정 및 업무', count: 1, icon: 'users', tone: 'blue' },
+  { id: 'projects', title: '프로젝트 진행사항 정리', count: 3, icon: 'chart', tone: 'peach' },
+] as const satisfies readonly {
+  id: string
+  title: string
+  count: number
+  icon: IconName
+  tone: string
+}[]
 
 export const diaryEntries: DiaryEntry[] = [
   {

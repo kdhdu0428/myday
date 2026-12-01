@@ -1,13 +1,14 @@
 import { Icon } from './Icon'
 
 const menus = [
-  { label: '홈', icon: 'home' },
-  { label: '할 일', icon: 'tasks' },
-  { label: '일기', icon: 'diary' },
-  { label: '캘린더', icon: 'calendar' },
+  { label: '홈', view: 'home', icon: 'home' },
+  { label: '공유', view: 'share', icon: 'users' },
+  { label: '할 일', view: 'tasks', icon: 'tasks' },
+  { label: '일기', view: 'diary', icon: 'diary' },
+  { label: '캘린더', view: 'calendar', icon: 'calendar' },
 ] as const
 
-type Menu = (typeof menus)[number]['icon']
+type Menu = (typeof menus)[number]['view']
 
 export function Header({ activeMenu = 'home' }: { activeMenu?: Menu } = {}) {
   return (
@@ -19,12 +20,12 @@ export function Header({ activeMenu = 'home' }: { activeMenu?: Menu } = {}) {
         </a>
         <nav aria-label="주 메뉴">
           <ul className="menu">
-            {menus.map(({ label, icon }) => (
-              <li key={icon}>
-                <a href={icon === 'home' ? './' : `?view=${icon}`} className="menu-item"
-                  aria-current={icon === activeMenu ? 'page' : undefined}>
+            {menus.map(({ label, view, icon }) => (
+              <li key={view}>
+                <a href={view === 'home' ? './' : `?view=${view}`} className="menu-item"
+                  aria-current={view === activeMenu ? 'page' : undefined}>
                   <Icon name={icon} />
-                  {label}
+                  {view === 'share' ? <span className="share-menu-label">{label}</span> : label}
                 </a>
               </li>
             ))}

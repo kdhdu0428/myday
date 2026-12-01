@@ -1,6 +1,7 @@
 import { Header } from './components/Header'
 import { Icon } from './components/Icon'
 import { DiaryCard, TasksCard } from './components/SummaryCards'
+import { TaskCategoryCards } from './components/TaskCategoryCards'
 import { diaryEntries, sampleDate, sampleWeather, tasks } from './data/home'
 import './App.css'
 
@@ -31,6 +32,7 @@ function App() {
             <span className="weather-icon"><Icon name={sampleWeather.icon} /></span>
           </section>
         </div>
+        <TaskCategoryCards />
         <div className="summaries">
           <TasksCard tasks={tasks} />
           <DiaryCard entries={diaryEntries} />

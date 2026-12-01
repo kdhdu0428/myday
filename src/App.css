@@ -64,6 +64,8 @@
 
 a.menu-item { text-decoration: none; }
 
+.share-menu-label { text-decoration: underline; text-underline-offset: .2em; }
+
 .menu-item[aria-current="page"] { color: #644397; background: #f0e8fa; }
 
 .dashboard { padding-block: clamp(1.5rem, 5vw, 4rem); }
@@ -87,7 +89,7 @@ a.menu-item { text-decoration: none; }
 
 .day-card, .weather-card { display: flex; align-items: center; gap: 1rem; }
 
-.day-card { background: #fff0f5; border-color: #f3dfe8; }
+.day-card { border-color: #f3dfe8; }
 
 .day-card h1 {
   font-size: clamp(1.75rem, 4vw, 2.65rem);
@@ -98,7 +100,7 @@ a.menu-item { text-decoration: none; }
 
 .day-card time { color: #70495b; font-size: 1rem; }
 
-.weather-card { justify-content: space-between; background: #eaf3fc; border-color: #dbe8f4; }
+.weather-card { justify-content: space-between; border-color: #dbe8f4; }
 
 .weather-card h2, .weather-condition { color: #395b77; font-size: .925rem; }
 
@@ -192,12 +194,12 @@ progress::-moz-progress-bar { background: #4d9771; border-radius: 1rem; }
   .shell { width: calc(100% - 2rem); }
   .header-inner { flex-wrap: wrap; gap: .65rem; padding-block: .75rem; }
   .header-inner nav { width: 100%; }
-  .menu { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .menu { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .menu-item { justify-content: center; width: 100%; padding-inline: .2rem; gap: .3rem; }
   .overview, .summaries { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .overview { margin-bottom: 1rem; }
 }
 
-@media (max-width: 23rem) {
+@media (max-width: 28rem) {
   .menu-item { flex-direction: column; }
 }

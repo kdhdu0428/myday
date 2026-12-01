@@ -4,13 +4,18 @@ import './index.css'
 import App from './App.tsx'
 import { CalendarPage } from './pages/CalendarPage'
 import { DiaryPage } from './pages/DiaryPage'
+import { SharePage } from './pages/SharePage'
 import { TaskListPage } from './pages/TaskListPage'
 import { TaskRegistrationPage } from './pages/TaskRegistrationPage'
+import { TaskRegistrationDetailsPage } from './pages/TaskRegistrationDetailsPage'
 
 function getCurrentPage() {
-  switch (new URLSearchParams(window.location.search).get('view')) {
+  const params = new URLSearchParams(window.location.search)
+  switch (params.get('view')) {
+    case 'share': return <SharePage />
     case 'tasks': return <TaskListPage />
-    case 'task-register': return <TaskRegistrationPage />
+    case 'task-register':
+      return params.get('step') === '2' ? <TaskRegistrationDetailsPage /> : <TaskRegistrationPage />
     case 'diary': return <DiaryPage />
     case 'calendar': return <CalendarPage />
     default: return <App />
