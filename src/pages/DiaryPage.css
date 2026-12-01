@@ -48,7 +48,36 @@
 }
 
 .diary-lookup input { padding: .5rem .65rem; }
-.diary-lookup input[type="text"] { width: 8rem; }
+.diary-lookup-date-field { position: relative; }
+
+.diary-lookup-date-field input[type="text"] {
+  width: 11rem;
+  height: 100%;
+  padding-inline-end: 2.75rem;
+}
+
+.diary-native-picker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.diary-calendar-button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: .25rem;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: .65rem;
+  background: transparent;
+  color: #634586;
+}
+
 .diary-lookup input[aria-invalid="true"] { border-color: #ad5a58; }
 .diary-lookup p { color: #934240; }
 .diary-lookup button { cursor: pointer; }

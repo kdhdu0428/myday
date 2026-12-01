@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react'
+import { useRef, useState, type SubmitEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { sampleDate, sampleWeather, weatherIcons } from '../data/home'
@@ -28,6 +28,7 @@ function isValidDate(value: string) {
 export function DiaryPage() {
   const [lookupDate, setLookupDate] = useState(sampleDate)
   const [showDateError, setShowDateError] = useState(false)
+  const datePicker = useRef<HTMLInputElement>(null)
   const validDate = isValidDate(lookupDate)
   const weatherIcon = weatherIcons[sampleWeather.condition]
 
@@ -56,23 +57,36 @@ export function DiaryPage() {
           <form className="diary-lookup" onSubmit={validateLookup} noValidate>
             <label htmlFor="diary-lookup-date">일기 조회</label>
             <div className="diary-lookup-controls">
-              <input
-                id="diary-lookup-date"
-                type="text"
-                placeholder="YYYY-MM-DD"
-                value={lookupDate}
-                onChange={(event) => setLookupDate(event.target.value)}
-                aria-invalid={showDateError && !validDate}
-                aria-describedby={showDateError && !validDate ? 'diary-date-error' : undefined}
-              />
-              <input
-                type="date"
-                aria-label="달력으로 조회 날짜 선택"
-                min="0001-01-01"
-                max="9999-12-31"
-                value={validDate ? lookupDate : ''}
-                onChange={(event) => setLookupDate(event.target.value)}
-              />
+              <div className="diary-lookup-date-field">
+                <input
+                  id="diary-lookup-date"
+                  type="text"
+                  placeholder="YYYY-MM-DD"
+                  value={lookupDate}
+                  onChange={(event) => setLookupDate(event.target.value)}
+                  aria-invalid={showDateError && !validDate}
+                  aria-describedby={showDateError && !validDate ? 'diary-date-error' : undefined}
+                />
+                <input
+                  ref={datePicker}
+                  className="diary-native-picker"
+                  type="date"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  min="0001-01-01"
+                  max="9999-12-31"
+                  value={validDate ? lookupDate : ''}
+                  onChange={(event) => setLookupDate(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="diary-calendar-button"
+                  aria-label="달력으로 조회 날짜 선택"
+                  onClick={() => datePicker.current?.showPicker?.()}
+                >
+                  <Icon name="calendar" />
+                </button>
+              </div>
               <button type="submit" className="more-button">조회</button>
             </div>
             {showDateError && !validDate && (
