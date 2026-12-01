@@ -3,6 +3,12 @@
   gap: clamp(.85rem, 2.5vw, 1.25rem);
 }
 
+.task-page #task-notes-title { background: #fff6dd; }
+
+.task-notes-actions { display: flex; align-items: center; gap: .5rem; }
+
+.task-notes-actions button:disabled { opacity: .55; cursor: default; }
+
 .task-page-heading {
   display: flex;
   flex-wrap: wrap;

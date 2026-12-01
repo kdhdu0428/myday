@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
-import { deleteTask, getDeletedTasks, getTaskList, restoreTask } from '../data/taskList'
+import {
+  deleteTask, deleteTaskNotes, getDeletedTasks, getTaskList, getTaskNotes, restoreTask, saveTaskNotes,
+} from '../data/taskList'
 import './TaskListPage.css'
+import './TaskRegistrationPage.css'
 
 const statuses = ['전체', '미완료', '완료'] as const
 const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
@@ -19,6 +22,8 @@ export function TaskListPage() {
   const [remainingTasks, setRemainingTasks] = useState(getTaskList)
   const [deletedTasks, setDeletedTasks] = useState(getDeletedTasks)
   const [showDeletedTasks, setShowDeletedTasks] = useState(false)
+  const [savedNotes, setSavedNotes] = useState(getTaskNotes)
+  const [notes, setNotes] = useState(savedNotes)
   const tasks = remainingTasks.map((task) => ({
     ...task,
     completed: completionById[task.id] ?? task.completed,
@@ -43,6 +48,17 @@ export function TaskListPage() {
   function recoverTask(id: string) {
     restoreTask(id)
     refreshTaskLists()
+  }
+
+  function saveNotes() {
+    saveTaskNotes(notes)
+    setSavedNotes(notes)
+  }
+
+  function deleteNotes() {
+    deleteTaskNotes()
+    setNotes('')
+    setSavedNotes('')
   }
 
   return (
@@ -157,6 +173,29 @@ export function TaskListPage() {
               ))}
             </ul>
           )}
+        </section>
+
+        <section className="card task-registration-card" aria-labelledby="task-notes-title">
+          <h2 id="task-notes-title" className="task-registration-heading">메모 및 비고</h2>
+          <div className="task-registration-fields">
+            <textarea
+              className="task-registration-details"
+              aria-labelledby="task-notes-title"
+              rows={4}
+              value={notes}
+              onChange={(event) => setNotes(event.currentTarget.value)}
+            />
+            <div className="task-registration-actions task-notes-actions">
+              <button type="button" className="task-delete" disabled={!notes && !savedNotes}
+                onClick={deleteNotes}>
+                삭제
+              </button>
+              <button type="button" className="more-button" disabled={!notes.trim() || notes === savedNotes}
+                onClick={saveNotes}>
+                저장
+              </button>
+            </div>
+          </div>
         </section>
       </main>
     </>

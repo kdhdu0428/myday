@@ -15,6 +15,19 @@ export const sampleTasks: TaskListItem[] = [
 
 const registrationKey = 'my-day.registered-tasks'
 const deletedTasksKey = 'my-day.deleted-sample-tasks'
+const taskNotesKey = 'my-day.task-notes'
+
+export function getTaskNotes(): string {
+  return sessionStorage.getItem(taskNotesKey) ?? ''
+}
+
+export function saveTaskNotes(notes: string) {
+  sessionStorage.setItem(taskNotesKey, notes)
+}
+
+export function deleteTaskNotes() {
+  sessionStorage.removeItem(taskNotesKey)
+}
 
 export function getRegisteredTasks(): TaskListItem[] {
   return JSON.parse(sessionStorage.getItem(registrationKey) ?? '[]')
