@@ -5,11 +5,12 @@ import App from './App.tsx'
 import { CalendarPage } from './pages/CalendarPage'
 import { DiaryPage } from './pages/DiaryPage'
 import { TaskListPage } from './pages/TaskListPage'
-import { sampleTasks } from './data/taskList'
+import { TaskRegistrationPage } from './pages/TaskRegistrationPage'
 
 function getCurrentPage() {
   switch (new URLSearchParams(window.location.search).get('view')) {
-    case 'tasks': return <TaskListPage tasks={sampleTasks} />
+    case 'tasks': return <TaskListPage />
+    case 'task-register': return <TaskRegistrationPage />
     case 'diary': return <DiaryPage />
     case 'calendar': return <CalendarPage />
     default: return <App />

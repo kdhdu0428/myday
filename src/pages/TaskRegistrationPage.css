@@ -1,0 +1,57 @@
+.task-registration-card {
+  overflow: hidden;
+  padding: 0;
+}
+
+.task-registration-heading {
+  padding: 1rem clamp(1.15rem, 3vw, 1.75rem);
+  border-bottom: 1px solid #eae0f5;
+  background: #f2ecfa;
+  color: #634586;
+  font-size: 1.15rem;
+}
+
+.task-registration-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1.15rem;
+  padding: clamp(1.15rem, 3vw, 1.75rem);
+}
+
+.task-registration-fields label {
+  display: grid;
+  gap: .4rem;
+  font-weight: 650;
+}
+
+.task-registration-details { grid-column: 1 / -1; }
+
+.task-registration-actions {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.task-registration-fields input,
+.task-registration-fields textarea {
+  width: 100%;
+  min-width: 0;
+  padding: .65rem .8rem;
+  border: 1px solid #e6dfe9;
+  border-radius: .75rem;
+  background: #fbf9f7;
+  box-shadow: 0 .12rem .35rem #352c490c;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.task-registration-fields textarea { resize: vertical; }
+
+.task-registration-fields :is(input, textarea):focus-visible {
+  outline: 2px solid #8a68b2;
+  outline-offset: 2px;
+}
+
+@media (max-width: 34rem) {
+  .task-registration-fields { grid-template-columns: minmax(0, 1fr); }
+}

@@ -13,10 +13,10 @@ export function Header({ activeMenu = 'home' }: { activeMenu?: Menu } = {}) {
   return (
     <header className="site-header">
       <div className="shell header-inner">
-        <div className="brand">
+        <a href="./" className="brand">
           <span className="brand-icon"><Icon name="clover" /></span>
           나의 하루
-        </div>
+        </a>
         <nav aria-label="주 메뉴">
           <ul className="menu">
             {menus.map(({ label, icon }) => (

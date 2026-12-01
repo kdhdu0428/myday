@@ -2,6 +2,7 @@ export type TaskListItem = {
   id: string
   title: string
   date: string
+  details?: string
 } & ({ completed: false; progress: number } | { completed: true })
 
 export const sampleTasks: TaskListItem[] = [
@@ -11,3 +12,52 @@ export const sampleTasks: TaskListItem[] = [
   { id: 'desk', title: '책상 정리하기', date: '2026-11-30', completed: true },
   { id: 'journal', title: '하루를 짧게 기록하기', date: '2026-11-30', completed: true },
 ]
+
+const registrationKey = 'my-day.registered-tasks'
+const deletedTasksKey = 'my-day.deleted-sample-tasks'
+
+export function getRegisteredTasks(): TaskListItem[] {
+  return JSON.parse(sessionStorage.getItem(registrationKey) ?? '[]')
+}
+
+function getDeletedIds(): Set<string> {
+  return new Set(JSON.parse(sessionStorage.getItem(deletedTasksKey) ?? '[]'))
+}
+
+export function getTaskList(): TaskListItem[] {
+  const deletedIds = getDeletedIds()
+  return [...getRegisteredTasks(), ...sampleTasks].filter((task) => !deletedIds.has(task.id))
+}
+
+export function getDeletedTasks(): TaskListItem[] {
+  const tasksById = new Map([...getRegisteredTasks(), ...sampleTasks].map((task) => [task.id, task]))
+  return [...getDeletedIds()].reverse().flatMap((id) => {
+    const task = tasksById.get(id)
+    return task ? [task] : []
+  })
+}
+
+export function deleteTask(id: string) {
+  const deletedIds = getDeletedIds()
+  deletedIds.add(id)
+  sessionStorage.setItem(deletedTasksKey, JSON.stringify([...deletedIds]))
+}
+
+export function restoreTask(id: string) {
+  const deletedIds = getDeletedIds()
+  deletedIds.delete(id)
+  sessionStorage.setItem(deletedTasksKey, JSON.stringify([...deletedIds]))
+}
+
+export function addRegisteredTask(title: string, date: string, details: string) {
+  const task: TaskListItem = {
+    id: crypto.randomUUID(),
+    title,
+    date,
+    details,
+    completed: false,
+    progress: 0,
+  }
+
+  sessionStorage.setItem(registrationKey, JSON.stringify([task, ...getRegisteredTasks()]))
+}

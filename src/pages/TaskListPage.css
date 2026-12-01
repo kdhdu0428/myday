@@ -26,6 +26,7 @@
   gap: .35rem;
   align-items: center;
   min-height: 2.5rem;
+  text-decoration: none;
 }
 
 .task-overview {
@@ -42,12 +43,27 @@
 .task-overview dd { font-size: clamp(1.45rem, 4vw, 2rem); font-weight: 800; }
 .task-overview dd span { margin-left: .2em; font-size: .85rem; font-weight: 650; }
 
-.task-filters {
+.task-list-toolbar, .task-filters {
   display: flex;
   flex-wrap: wrap;
   gap: .35rem;
-  margin-bottom: 1rem;
 }
+
+.task-list-toolbar { align-items: center; gap: .65rem; margin-bottom: 1rem; }
+
+.task-delete-toggle,
+.task-restore-toggle {
+  padding: .45rem .75rem;
+  border: 1px solid #ddd7df;
+  border-radius: .65rem;
+  background: #fff;
+  color: #000;
+  font-size: .9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.task-delete-toggle { margin-inline-start: auto; }
 
 .task-filters button {
   border: 0;
@@ -70,6 +86,27 @@
   margin: 0;
   padding: 0;
 }
+
+.task-deleted-panel {
+  margin-bottom: 1rem;
+  padding: .9rem;
+  border: 1px solid #eee9e9;
+  border-radius: .85rem;
+  background: #fbf9f7;
+}
+
+.task-deleted-panel h2 { margin-bottom: .55rem; font-size: 1rem; }
+
+.task-deleted-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.task-deleted-row div { min-width: 0; overflow-wrap: anywhere; }
+.task-deleted-row h3 { font-size: .95rem; }
+.task-deleted-panel p, .task-deleted-row time { color: #5d5867; font-size: .85rem; }
 
 .task-row {
   display: grid;
@@ -116,6 +153,7 @@
 .task-row-completed h2 { text-decoration: line-through; }
 .task-row time { color: #5d5867; font-size: .85rem; }
 .task-row-completed time { color: inherit; }
+.task-row-details { margin-top: .2rem; font-size: .875rem; white-space: pre-wrap; }
 
 .task-row-actions {
   display: flex;
@@ -154,6 +192,18 @@
   background: #ffffffb3;
 }
 
+.task-delete {
+  padding: .35rem .6rem;
+  border: 1px solid #f0cdd2;
+  border-radius: .65rem;
+  background: #fff;
+  color: #000;
+  font-size: .85rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .task-empty {
   display: grid;
   justify-items: center;
@@ -167,4 +217,9 @@
 
 @media (max-width: 43rem) {
   .task-overview > div { padding: .75rem; }
+}
+
+@media (max-width: 28rem) {
+  .task-row { grid-template-columns: auto minmax(0, 1fr); }
+  .task-row-actions { grid-column: 2; justify-self: end; }
 }
