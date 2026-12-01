@@ -1,13 +1,15 @@
-import { Icon, type IconName } from './Icon'
+import { Icon } from './Icon'
 
-const menus: { label: string; icon: IconName }[] = [
+const menus = [
   { label: '홈', icon: 'home' },
   { label: '할 일', icon: 'tasks' },
   { label: '일기', icon: 'diary' },
   { label: '캘린더', icon: 'calendar' },
-]
+] as const
 
-export function Header() {
+type Menu = (typeof menus)[number]['icon']
+
+export function Header({ activeMenu = 'home' }: { activeMenu?: Menu } = {}) {
   return (
     <header className="site-header">
       <div className="shell header-inner">
@@ -19,12 +21,11 @@ export function Header() {
           <ul className="menu">
             {menus.map(({ label, icon }) => (
               <li key={icon}>
-                <button type="button" className="menu-item"
-                  aria-current={icon === 'home' ? 'page' : undefined}
-                  aria-disabled="true">
+                <a href={icon === 'home' ? './' : `?view=${icon}`} className="menu-item"
+                  aria-current={icon === activeMenu ? 'page' : undefined}>
                   <Icon name={icon} />
                   {label}
-                </button>
+                </a>
               </li>
             ))}
           </ul>

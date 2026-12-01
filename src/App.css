@@ -60,6 +60,8 @@
 
 .menu-item svg { width: 1.05rem; height: 1.05rem; }
 
+a.menu-item { text-decoration: none; }
+
 .menu-item[aria-current="page"] { color: #644397; background: #f0e8fa; }
 
 .dashboard { padding-block: clamp(1.5rem, 5vw, 4rem); }

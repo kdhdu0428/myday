@@ -1,0 +1,31 @@
+.browse-page {
+  display: grid;
+  gap: clamp(.85rem, 2.5vw, 1.25rem);
+}
+
+.browse-page h1 {
+  font-size: clamp(1.65rem, 4vw, 2.65rem);
+  letter-spacing: -.055em;
+  line-height: 1.2;
+}
+
+.browse-page .entry-heading h2 { font-size: 1rem; }
+.browse-page .diary-entry p { display: block; }
+
+.month-calendar {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  text-align: center;
+}
+
+.month-calendar caption {
+  margin-bottom: .65rem;
+  font-size: 1.2rem;
+  font-weight: 800;
+  text-align: left;
+}
+
+.month-calendar th { color: #634586; background: #f2ecfa; }
+.month-calendar th, .month-calendar td { height: clamp(2rem, 6vw, 3.25rem); }
+.month-calendar td { border-bottom: 1px solid #eee9e9; }
