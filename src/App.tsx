@@ -20,7 +20,7 @@ function App() {
         <div className="overview">
           <section className="card day-card" aria-labelledby="day-title">
             <span className="icon-box pink"><Icon name="calendar" /></span>
-            <div>
+            <div className="day-heading">
               <h1 id="day-title">오늘의 하루</h1>
               <time dateTime={sampleDate}>{dateFormatter.format(new Date(sampleDate))}</time>
             </div>
@@ -28,8 +28,10 @@ function App() {
           <section className="card weather-card" aria-labelledby="weather-title">
             <div>
               <h2 id="weather-title">오늘의 날씨</h2>
-              <p className="temperature">{sampleWeather.temperature}°C</p>
-              <p className="weather-condition">{sampleWeather.condition}</p>
+              <div className="weather-reading">
+                <p className="temperature">{sampleWeather.temperature}°C</p>
+                <p className="weather-condition">{sampleWeather.condition}</p>
+              </div>
             </div>
             <span className="weather-icon" data-icon={weatherIcon}><Icon name={weatherIcon} /></span>
           </section>

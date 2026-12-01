@@ -91,11 +91,12 @@ a.menu-item { text-decoration: none; }
 
 .day-card { border-color: #f3dfe8; }
 
+.day-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1.25rem; }
+
 .day-card h1 {
-  font-size: clamp(1.75rem, 4vw, 2.65rem);
+  font-size: clamp(1.5rem, 3.5vw, 2.25rem);
   letter-spacing: -.055em;
   line-height: 1.2;
-  margin-bottom: .5rem;
 }
 
 .day-card time { color: #70495b; font-size: 1rem; }
@@ -103,6 +104,8 @@ a.menu-item { text-decoration: none; }
 .weather-card { justify-content: space-between; border-color: #dbe8f4; }
 
 .weather-card h2, .weather-condition { color: #395b77; font-size: .925rem; }
+
+.weather-reading { display: flex; align-items: baseline; gap: .5rem; margin-top: .25rem; }
 
 .temperature { font-size: 2rem; font-weight: 800; line-height: 1.25; margin-block: .25rem; }
 
