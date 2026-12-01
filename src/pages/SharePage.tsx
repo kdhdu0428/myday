@@ -18,9 +18,15 @@ export function SharePage() {
     <>
       <Header activeMenu="share" />
       <main className="shell dashboard browse-page">
-        <div className="summary-title">
-          <span className="icon-box diary"><Icon name="users" /></span>
-          <h1>공유</h1>
+        <div className="share-page-heading">
+          <div className="summary-title">
+            <span className="icon-box diary"><Icon name="users" /></span>
+            <h1>공유</h1>
+          </div>
+          <a className="summary-title more-button share-calendar-link" href="?view=shared-calendar">
+            <Icon name="calendar" />
+            공유캘린더
+          </a>
         </div>
 
         <div className="task-group-grid">

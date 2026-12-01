@@ -19,6 +19,7 @@ function getCurrentPage() {
       return params.get('step') === '2' ? <TaskRegistrationDetailsPage /> : <TaskRegistrationPage />
     case 'diary': return <DiaryPage />
     case 'calendar': return <CalendarPage />
+    case 'shared-calendar': return <CalendarPage shared />
     default: return <App />
   }
 }

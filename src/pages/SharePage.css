@@ -1,3 +1,15 @@
+.share-page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.share-calendar-link {
+  text-decoration: none;
+}
+
 .share-card {
   display: flex;
   flex-direction: column;

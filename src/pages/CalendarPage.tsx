@@ -11,14 +11,14 @@ const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay()
 const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
 const weekCount = Math.ceil((firstWeekday + daysInMonth) / weekdays.length)
 
-export function CalendarPage() {
+export function CalendarPage({ shared = false }: { shared?: boolean }) {
   return (
     <>
-      <Header activeMenu="calendar" />
+      <Header activeMenu={shared ? 'share' : 'calendar'} />
       <main className="shell dashboard browse-page">
         <div className="summary-title">
           <span className="icon-box pink"><Icon name="calendar" /></span>
-          <h1>캘린더</h1>
+          <h1>{shared ? '공유캘린더' : '캘린더'}</h1>
         </div>
         <div className="card">
           <table className="month-calendar">
