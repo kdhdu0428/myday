@@ -51,6 +51,8 @@
   box-shadow: inset 0 1px 0 #ffffffb3, 0 .2rem .5rem #9349641a;
 }
 
+.task-page-heading .shared-task-icon { background-color: #deebfa; }
+
 .task-selected-category {
   padding-inline: .3em;
   border-radius: .3em;
@@ -62,6 +64,10 @@
 .task-selected-category-tomorrow {
   background: none;
   text-decoration: underline;
+}
+
+.task-page-heading h1[data-task-category='shared'] .task-selected-category {
+  background: #fff;
 }
 
 .task-page-heading h1[data-task-category='priority'] .task-selected-category {

@@ -68,8 +68,8 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
       <main className="shell dashboard task-page">
         <div className="task-page-heading">
           <div className="summary-title">
-            <a href="?view=tasks" className="icon-box pink" aria-label="메인 할 일 목록으로 이동">
-              <Icon name="tasks" />
+            <a href="?view=tasks" className={category?.id === 'shared' ? 'icon-box pink shared-task-icon' : 'icon-box pink'} aria-label="메인 할 일 목록으로 이동">
+              <Icon name={category?.id === 'shared' ? category.icon : 'tasks'} />
             </a>
             <h1 data-task-category={category?.id}>
               {category ? (

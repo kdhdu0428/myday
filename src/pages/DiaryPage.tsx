@@ -93,7 +93,10 @@ export function DiaryPage() {
       setStorageError('')
     } catch {
       setStorageError('일기를 저장할 수 없습니다. 브라우저 저장 공간을 확인해 주세요.')
+      return
     }
+
+    window.alert('나만 보기로 저장 완료')
   }
 
   function deleteDiary(id: string) {
