@@ -3,6 +3,23 @@
   padding: 0;
 }
 
+.task-registration-dialog {
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  overflow: auto;
+  color: inherit;
+}
+
+.task-registration-dialog::backdrop {
+  background: #352c4966;
+}
+
+.task-registration-dialog .task-registration-actions {
+  display: flex;
+  gap: .6rem;
+}
+
 .task-registration-heading {
   padding: 1rem clamp(1.15rem, 3vw, 1.75rem);
   border-bottom: 1px solid #eae0f5;

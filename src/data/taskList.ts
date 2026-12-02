@@ -6,6 +6,7 @@ export type TaskListItem = {
   title: string
   date: string
   details?: string
+  category?: 'projects'
 } & ({ completed: false; progress: number } | { completed: true })
 
 export const sampleTasks: TaskListItem[] = [
@@ -58,7 +59,11 @@ function getTasks(category?: TaskCategory['id']): TaskListItem[] {
   }
 
   if (category === 'shared' || category === 'projects') {
-    return [{
+    const registeredTasks = category === 'projects'
+      ? getRegisteredTasks().filter((task) => task.category === category)
+      : []
+
+    return [...registeredTasks, {
       ...shareSamples[category],
       id: `category-${category}-0`,
       date: sampleDate,
@@ -95,12 +100,13 @@ export function restoreTask(id: string) {
   sessionStorage.setItem(deletedTasksKey, JSON.stringify([...deletedIds]))
 }
 
-export function addRegisteredTask(title: string, date: string, details: string) {
+export function addRegisteredTask(title: string, date: string, details: string, category?: TaskListItem['category']) {
   const task: TaskListItem = {
     id: crypto.randomUUID(),
     title,
     date,
     details,
+    category,
     completed: false,
     progress: 0,
   }

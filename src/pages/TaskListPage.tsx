@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import type { TaskCategory } from '../data/home'
 import {
   deleteTask, deleteTaskNotes, getDeletedTasks, getTaskList, getTaskNotes, restoreTask, saveTaskNotes,
 } from '../data/taskList'
+import { TaskRegistrationForm } from './TaskRegistrationPage'
 import './TaskListPage.css'
 import './TaskRegistrationPage.css'
 
@@ -17,6 +18,7 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
 })
 
 export function TaskListPage({ category }: { category: TaskCategory | undefined }) {
+  const registrationDialog = useRef<HTMLDialogElement>(null)
   const [selectedStatus, setSelectedStatus] = useState<(typeof statuses)[number]>('전체')
   const [hideDeleteButtons, setHideDeleteButtons] = useState(false)
   const [completionById, setCompletionById] = useState<Record<string, boolean>>({})
@@ -81,10 +83,18 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
               ) : '할 일 목록'}
             </h1>
           </div>
-          <a href={category?.id === 'shared' ? '?view=share' : '?view=task-register'} className="more-button task-add">
-            <Icon name="plus" />
-            할 일 등록
-          </a>
+          {category?.id === 'projects' ? (
+            <button type="button" className="more-button task-add" aria-haspopup="dialog"
+              onClick={() => registrationDialog.current?.showModal()}>
+              <Icon name="plus" />
+              할 일 등록
+            </button>
+          ) : (
+            <a href={category?.id === 'shared' ? '?view=share' : '?view=task-register'} className="more-button task-add">
+              <Icon name="plus" />
+              할 일 등록
+            </a>
+          )}
           <nav className="task-category-nav" aria-label="할 일 목록 기간">
             <a href="?view=tasks&category=today" className="more-button" aria-current={category?.id === 'today' ? 'page' : undefined}>하루</a>
             <a href="?view=tasks&category=tomorrow" className="more-button" aria-current={category?.id === 'tomorrow' ? 'page' : undefined}>내일</a>
@@ -213,6 +223,20 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
             </div>
           </div>
         </section>
+        {category?.id === 'projects' && (
+          <dialog ref={registrationDialog} className="card task-registration-card task-registration-dialog"
+            aria-labelledby="project-task-registration-title"
+            onClose={(event) => event.currentTarget.querySelector('form')?.reset()}>
+            <h2 id="project-task-registration-title" className="task-registration-heading">할 일 등록</h2>
+            <TaskRegistrationForm category="projects"
+              onCancel={() => registrationDialog.current?.close()}
+              onRegistered={() => {
+                refreshTaskLists()
+                setSelectedStatus('전체')
+                registrationDialog.current?.close()
+              }} />
+          </dialog>
+        )}
       </main>
     </>
   )
