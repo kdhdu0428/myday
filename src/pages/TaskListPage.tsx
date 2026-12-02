@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
-import type { TaskCategory } from '../data/home'
+import { sampleDate, type TaskCategory } from '../data/home'
 import {
   deleteTask, deleteTaskNotes, getDeletedTasks, getTaskList, getTaskNotes, restoreTask, saveTaskNotes,
 } from '../data/taskList'
@@ -10,6 +10,25 @@ import './TaskListPage.css'
 import './TaskRegistrationPage.css'
 
 const statuses = ['전체', '미완료', '완료'] as const
+const taskPeriods = [
+  { id: 'today', label: '하루' },
+  { id: 'tomorrow', label: '내일' },
+  { id: 'weekly', label: '주간' },
+] as const
+
+function offsetSampleDate(days: number) {
+  const date = new Date(sampleDate)
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+const weekStartOffset = -new Date(sampleDate).getUTCDay()
+const periodDates = {
+  today: [sampleDate, sampleDate],
+  tomorrow: [offsetSampleDate(1), offsetSampleDate(1)],
+  weekly: [offsetSampleDate(weekStartOffset), offsetSampleDate(weekStartOffset + 6)],
+} as const
+
 const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
   year: 'numeric',
   month: 'long',
@@ -20,6 +39,7 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
 export function TaskListPage({ category }: { category: TaskCategory | undefined }) {
   const registrationDialog = useRef<HTMLDialogElement>(null)
   const [selectedStatus, setSelectedStatus] = useState<(typeof statuses)[number]>('전체')
+  const [priorityPeriod, setPriorityPeriod] = useState<(typeof taskPeriods)[number]['id']>('today')
   const [hideDeleteButtons, setHideDeleteButtons] = useState(false)
   const [completionById, setCompletionById] = useState<Record<string, boolean>>({})
   const [remainingTasks, setRemainingTasks] = useState(() => getTaskList(category?.id))
@@ -27,7 +47,12 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
   const [showDeletedTasks, setShowDeletedTasks] = useState(false)
   const [savedNotes, setSavedNotes] = useState(getTaskNotes)
   const [notes, setNotes] = useState(savedNotes)
-  const tasks = remainingTasks.map((task) => ({
+  const isPriority = category?.id === 'priority'
+  const [periodStart, periodEnd] = periodDates[priorityPeriod]
+  const isInSelectedPeriod = ({ date }: { date: string }) =>
+    !isPriority || (date >= periodStart && date <= periodEnd)
+  const visibleDeletedTasks = deletedTasks.filter(isInSelectedPeriod)
+  const tasks = remainingTasks.filter(isInSelectedPeriod).map((task) => ({
     ...task,
     completed: completionById[task.id] ?? task.completed,
     progress: task.completed ? 0 : task.progress,
@@ -95,11 +120,25 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
               할 일 등록
             </a>
           )}
-          <nav className="task-category-nav" aria-label="할 일 목록 기간">
-            <a href="?view=tasks&category=today" className="more-button" aria-current={category?.id === 'today' ? 'page' : undefined}>하루</a>
-            <a href="?view=tasks&category=tomorrow" className="more-button" aria-current={category?.id === 'tomorrow' ? 'page' : undefined}>내일</a>
-            <a href="?view=tasks&category=weekly" className="more-button" aria-current={category?.id === 'weekly' ? 'page' : undefined}>주간</a>
-          </nav>
+          {isPriority ? (
+            <div className="task-category-nav" role="group" aria-label="핵심 업무 목록 기간">
+              {taskPeriods.map(({ id, label }) => (
+                <button key={id} type="button" className="more-button" aria-pressed={priorityPeriod === id}
+                  onClick={() => setPriorityPeriod(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <nav className="task-category-nav" aria-label="할 일 목록 기간">
+              {taskPeriods.map(({ id, label }) => (
+                <a key={id} href={`?view=tasks&category=${id}`} className="more-button"
+                  aria-current={category?.id === id ? 'page' : undefined}>
+                  {label}
+                </a>
+              ))}
+            </nav>
+          )}
         </div>
 
         <dl className="task-overview" data-task-category={category?.id}>
@@ -134,11 +173,11 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
 
           <div id="deleted-task-list" className="task-deleted-panel" hidden={!showDeletedTasks}>
             <h2>삭제한 할 일</h2>
-            {deletedTasks.length === 0 ? (
+            {visibleDeletedTasks.length === 0 ? (
               <p>복원할 할 일이 없어요.</p>
             ) : (
               <ul className="task-list">
-                {deletedTasks.map(({ id, title, date }) => (
+                {visibleDeletedTasks.map(({ id, title, date }) => (
                   <li className="task-deleted-row" key={id}>
                     <div>
                       <h3>{title}</h3>

@@ -35,12 +35,14 @@
   gap: .35rem;
 }
 
-.task-category-nav a {
+.task-category-nav .more-button {
   background-color: #fff;
   text-decoration: none;
 }
-.task-category-nav a:hover { text-decoration: underline; }
-.task-category-nav a[aria-current='page'] { box-shadow: inset 0 0 0 1px currentColor; }
+.task-category-nav .more-button:hover { text-decoration: underline; }
+.task-category-nav :is([aria-current='page'], [aria-pressed='true']) {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
 
 @media (width < 58rem) {
   .task-page-heading:has(h1[data-task-category='projects']) .task-category-nav {
