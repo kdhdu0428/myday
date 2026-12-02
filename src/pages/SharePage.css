@@ -6,8 +6,19 @@
   gap: .75rem;
 }
 
-.share-calendar-link {
+.share-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.share-page-actions a {
   text-decoration: none;
+}
+
+.more-button.share-task-list-link {
+  background: #e6f5cc;
+  color: #000;
 }
 
 .share-card {

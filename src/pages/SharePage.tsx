@@ -75,10 +75,16 @@ export function SharePage() {
             <span className="icon-box diary"><Icon name="users" /></span>
             <h1>공유</h1>
           </div>
-          <a className="summary-title more-button share-calendar-link" href="?view=shared-calendar">
-            <Icon name="calendar" />
-            공유캘린더
-          </a>
+          <div className="share-page-actions">
+            <a className="summary-title more-button" href="?view=shared-calendar">
+              <Icon name="calendar" />
+              공유캘린더
+            </a>
+            <a className="summary-title more-button share-task-list-link" href="?view=tasks&category=shared">
+              <Icon name="tasks" />
+              공유업무목록
+            </a>
+          </div>
         </div>
 
         <div className="task-group-grid">

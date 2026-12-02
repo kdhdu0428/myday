@@ -81,7 +81,7 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
               ) : '할 일 목록'}
             </h1>
           </div>
-          <a href="?view=task-register" className="more-button task-add">
+          <a href={category?.id === 'shared' ? '?view=share' : '?view=task-register'} className="more-button task-add">
             <Icon name="plus" />
             할 일 등록
           </a>
