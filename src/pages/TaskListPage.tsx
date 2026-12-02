@@ -68,15 +68,28 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
       <main className="shell dashboard task-page">
         <div className="task-page-heading">
           <div className="summary-title">
-            <span className="icon-box pink"><Icon name="tasks" /></span>
-            <h1>
-              {category ? <><span className="task-selected-category">{category.title}</span> 목록</> : '할 일 목록'}
+            <a href="?view=tasks" className="icon-box pink" aria-label="메인 할 일 목록으로 이동">
+              <Icon name="tasks" />
+            </a>
+            <h1 data-task-category={category?.id}>
+              {category ? (
+                <>
+                  <span className={category.id === 'tomorrow' ? 'task-selected-category task-selected-category-tomorrow' : 'task-selected-category'}>
+                    {category.id === 'today' ? <u>{category.title}</u> : category.title}
+                  </span> 목록
+                </>
+              ) : '할 일 목록'}
             </h1>
           </div>
           <a href="?view=task-register" className="more-button task-add">
             <Icon name="plus" />
             할 일 등록
           </a>
+          <nav className="task-category-nav" aria-label="할 일 목록 기간">
+            <a href="?view=tasks&category=today" className="more-button" aria-current={category?.id === 'today' ? 'page' : undefined}>하루</a>
+            <a href="?view=tasks&category=tomorrow" className="more-button" aria-current={category?.id === 'tomorrow' ? 'page' : undefined}>내일</a>
+            <a href="?view=tasks&category=weekly" className="more-button" aria-current={category?.id === 'weekly' ? 'page' : undefined}>주간</a>
+          </nav>
         </div>
 
         <dl className="task-overview">
