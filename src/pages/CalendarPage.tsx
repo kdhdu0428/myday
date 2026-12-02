@@ -306,9 +306,14 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
   return <>
     <Header activeMenu="calendar" />
     <main className="shell dashboard browse-page calendar-page">
-      <div className="summary-title">
-        <span className="icon-box tasks"><Icon name="calendar" /></span>
-        <h1>캘린더</h1>
+      <div className="calendar-heading">
+        <div className="summary-title">
+          <span className="icon-box tasks"><Icon name="calendar" /></span>
+          <h1>캘린더</h1>
+        </div>
+        {isShared && <a className="calendar-button calendar-share-link" href="?view=share">
+          공유 페이지 이동
+        </a>}
       </div>
       <div className="calendar-switch calendar-view-switch" role="group" aria-label="캘린더 전환">
         {[false, true].map(value => (

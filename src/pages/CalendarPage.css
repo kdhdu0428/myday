@@ -1,4 +1,6 @@
-﻿.calendar-page {
+﻿:root:has(.calendar-page) { scrollbar-gutter: stable; }
+
+.calendar-page {
   --calendar-green: #306c50;
   --calendar-border: #e6eae5;
   --calendar-muted: #605d67;
@@ -27,12 +29,23 @@
 }
 
 .calendar-button:disabled { cursor: default; }
+.calendar-heading {
+  display: grid;
+  grid-template-rows: auto minmax(2.3rem, auto);
+  justify-items: start;
+  gap: 1.15rem;
+}
+.calendar-share-link { text-decoration: none; }
+.calendar-share-link:focus-visible { outline: 2px solid var(--calendar-green); outline-offset: 2px; }
 .calendar-button svg { width: 1rem; height: 1rem; }
 .calendar-button.calendar-primary { background: var(--calendar-green); color: #fff; border-color: transparent; }
 .calendar-button.calendar-delete { color: #9a4650; margin-inline-end: auto; }
 
 .calendar-switch { display: flex; gap: .375rem; }
-.calendar-view-switch { justify-self: end; }
+.calendar-view-switch { justify-self: end; margin-block-start: -1.75rem; gap: .875rem; }
+@media (max-width: 26rem) {
+  .calendar-view-switch { margin-block-start: -.85rem; }
+}
 .calendar-switch .calendar-button[aria-pressed="true"] {
   background: #e6f5ed;
   border-color: #cce5d6;
