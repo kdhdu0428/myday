@@ -93,6 +93,13 @@
   background: #fff;
 }
 
+.task-page-heading h1[data-task-category='projects'] .task-selected-category {
+  background: none;
+  color: #8b1e24;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
 .task-page-heading h1[data-task-category='priority'] .task-selected-category {
   background: #fff6dd;
   color: #222;
