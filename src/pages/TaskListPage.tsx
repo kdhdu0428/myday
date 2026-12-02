@@ -102,7 +102,7 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
           </nav>
         </div>
 
-        <dl className="task-overview">
+        <dl className="task-overview" data-task-category={category?.id}>
           {statuses.map((status, index) => (
             <div className="card" key={status}>
               <dt>{status}</dt>

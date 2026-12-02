@@ -23,6 +23,11 @@
   line-height: 1.2;
 }
 
+.task-page-heading h1[data-task-category='projects'] {
+  font-size: clamp(.875rem, 5vw, 2.65rem);
+  white-space: nowrap;
+}
+
 .task-category-nav {
   display: flex;
   flex: 0 0 100%;
@@ -37,10 +42,25 @@
 .task-category-nav a:hover { text-decoration: underline; }
 .task-category-nav a[aria-current='page'] { box-shadow: inset 0 0 0 1px currentColor; }
 
+@media (width < 58rem) {
+  .task-page-heading:has(h1[data-task-category='projects']) .task-category-nav {
+    margin-block-start: .375rem;
+  }
+}
+
 @media (min-width: 58rem) {
   .task-page-heading {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .task-page-heading:has(h1[data-task-category='projects']) {
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+    column-gap: 1.25rem;
+  }
+
+  .task-page-heading h1[data-task-category='projects'] {
+    font-size: clamp(1.65rem, 4vw, 2.65rem);
   }
 
   .task-page-heading .task-add { grid-area: 1 / 3; justify-self: end; }
@@ -99,6 +119,7 @@
 }
 
 .task-overview > div { background: transparent; color: #634586; }
+.task-overview[data-task-category='projects'] > div:first-child { color: #000; }
 .task-overview > div:nth-child(2) { background: #fce8e8; color: #395b77; }
 .task-overview > div:nth-child(3) { background: #e6f5ed; color: #306c50; }
 
