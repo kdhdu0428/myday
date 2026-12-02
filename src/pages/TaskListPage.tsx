@@ -128,7 +128,7 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
             </button>
             <button type="button" className="task-delete-toggle"
               onClick={() => setHideDeleteButtons((hidden) => !hidden)}>
-              {hideDeleteButtons ? '삭제 버튼 보이기' : '삭제 버튼 숨기기'}
+              {hideDeleteButtons ? '삭제버튼' : '삭제 버튼 숨기기'}
             </button>
           </div>
 
