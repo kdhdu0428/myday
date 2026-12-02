@@ -64,6 +64,11 @@
   text-decoration: underline;
 }
 
+.task-page-heading h1[data-task-category='priority'] .task-selected-category {
+  background: #fff6dd;
+  color: #222;
+}
+
 .task-page-heading h1[data-task-category='weekly'] {
   color: #000;
 }
