@@ -312,7 +312,8 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
       </div>
       <div className="calendar-switch calendar-view-switch" role="group" aria-label="캘린더 전환">
         {[false, true].map(value => (
-          <button key={String(value)} type="button" className="calendar-button" aria-pressed={isShared === value}
+          <button key={String(value)} type="button" className="calendar-button"
+            data-view={value ? 'shared' : 'personal'} aria-pressed={isShared === value}
             onClick={() => {
               if (isShared === value) return
               closeEditor()

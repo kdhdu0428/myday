@@ -38,6 +38,11 @@
   border-color: #cce5d6;
   color: var(--calendar-green);
 }
+.calendar-view-switch [data-view="shared"][aria-pressed="true"] {
+  background: #fff6dd;
+  border-color: #eedfaf;
+  color: #75552b;
+}
 
 .calendar-personal {
   display: grid;
