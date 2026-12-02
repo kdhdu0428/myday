@@ -142,6 +142,7 @@ a.menu-item { text-decoration: none; }
 .diary, .more-button { background: #f2ecfa; color: #634586; }
 
 .more-button-tasks { background: #e6f5cc; color: #000; }
+a.more-button-tasks { text-decoration: none; }
 
 .task-stats { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 

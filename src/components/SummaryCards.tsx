@@ -15,10 +15,16 @@ function SummaryHeader({ section }: { section: 'tasks' | 'diary' }) {
         <span className={`icon-box ${section}`}><Icon name={section} /></span>
         <h2 id={`${section}-title`}>{title}</h2>
       </div>
-      <button type="button" className={`more-button more-button-${section}`} aria-label={`${title} 더보기`}
-        aria-disabled="true">
-        더보기
-      </button>
+      {section === 'tasks' ? (
+        <a href="?view=tasks" className="more-button more-button-tasks" aria-label={`${title} 더보기`}>
+          더보기
+        </a>
+      ) : (
+        <button type="button" className="more-button more-button-diary" aria-label={`${title} 더보기`}
+          aria-disabled="true">
+          더보기
+        </button>
+      )}
     </div>
   )
 }

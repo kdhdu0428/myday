@@ -45,6 +45,8 @@ export const taskCategories = [
   tone: string
 }[]
 
+export type TaskCategory = (typeof taskCategories)[number]
+
 export const diaryEntries: DiaryEntry[] = [
   {
     id: 'winter-walk',

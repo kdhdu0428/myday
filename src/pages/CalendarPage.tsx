@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+﻿import { useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import {
@@ -11,6 +11,13 @@ import './CalendarPage.css'
 const weekdays = ['일', '월', '화', '수', '목', '금', '토']
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long' })
 type EntryTypes = Record<string, { label: string; tone: string }>
+type ScheduleDraft = { id?: string; title: string; type: string; start: string; end: string }
+
+function inputDate(value: number) {
+  const date = new Date(value)
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0')).join('-')
+}
 
 function dateLabel(start: number, end = start) {
   return start === end ? dateFormat.format(start) : dateFormat.formatRange(start, end)
@@ -38,8 +45,8 @@ function Legend({ types }: { types: EntryTypes }) {
   </ul>
 }
 
-function AddButton({ children }: { children: string }) {
-  return <button type="button" className="calendar-button calendar-primary" disabled>
+function AddButton({ children, onClick }: { children: string; onClick: () => void }) {
+  return <button type="button" className="calendar-button calendar-primary" onClick={onClick}>
     <Icon name="plus" />{children}
   </button>
 }
@@ -68,7 +75,7 @@ function RecordList({ entries, types, activeId, onSelect }: {
 
 function SharedWeek({ days, entries, renderDay, onEvent, onMore }: {
   days: Date[]
-  entries: CalendarEntry<keyof typeof sharedTypes>[]
+  entries: CalendarEntry[]
   renderDay: (day: Date) => React.ReactNode
   onEvent: (day: Date, entry: CalendarEntry) => void
   onMore: (day: Date) => void
@@ -90,7 +97,7 @@ function SharedWeek({ days, entries, renderDay, onEvent, onMore }: {
 
       laneEnds[lane] = last
       return <button key={entry.id} type="button" className="calendar-bar"
-        data-tone={sharedTypes[entry.type].tone}
+        data-tone={(sharedTypes as EntryTypes)[entry.type].tone}
         style={{ gridColumn: `${first + 1} / ${last + 2}`, gridRow: lane + 2 }}
         title={`${entry.title} · ${dateLabel(entry.start, entry.end)}`}
         onClick={() => onEvent(days[first], entry)}>{entry.title}</button>
@@ -121,14 +128,104 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const [sharedDay, setSharedDay] = useState<number | null>(null)
   const [calendarIndex, setCalendarIndex] = useState(0)
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [calendarEntries, setCalendarEntries] = useState<CalendarEntry[][]>(
+    () => [personalEntries, ...sharedCalendars.map(calendar => calendar.entries)],
+  )
+  const [editor, setEditor] = useState<ScheduleDraft | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, ScheduleDraft>>({})
+  const [feedback, setFeedback] = useState('')
+  const [editorError, setEditorError] = useState('')
+  const nextEntryId = useRef(0)
+  const calendarKey = isShared ? calendarIndex + 1 : 0
+  const entries = calendarEntries[calendarKey]
   const currentCalendar = sharedCalendars[calendarIndex]
   const start = Math.min(selected, rangeEnd ?? selected)
   const end = Math.max(selected, rangeEnd ?? selected)
   const weeks = getWeeks(month)
 
+  function draftKey(id?: string) {
+    return `${calendarKey}:${id ?? 'new'}`
+  }
+
+  function openEditor(entry?: CalendarEntry) {
+    const selectedDay = isShared ? sharedDay : start
+    const monthStart = +monthDate(month, 1)
+    const nextMonthStart = +new Date(month.getFullYear(), month.getMonth() + 1, 1)
+    const inMonth = selectedDay !== null && selectedDay >= monthStart && selectedDay < nextMonthStart
+    const defaultStart = inMonth ? selectedDay : monthStart
+    setEditor(drafts[draftKey(entry?.id)] ?? {
+      id: entry?.id,
+      title: entry?.title ?? '',
+      type: entry?.type ?? (isShared ? 'project' : 'event'),
+      start: inputDate(entry?.start ?? defaultStart),
+      end: inputDate(entry?.end ?? (!isShared && inMonth ? end : defaultStart)),
+    })
+    setActiveId(entry?.id ?? null)
+    setEditorError('')
+    setFeedback('')
+  }
+
+  function selectRecord(entry: CalendarEntry) {
+    if (isShared || entry.type === 'event') openEditor(entry)
+    else setActiveId(entry.id)
+  }
+
+  function closeEditor(message = '') {
+    setEditor(null)
+    setEditorError('')
+    setFeedback(message)
+  }
+
+  function updateEntries(update: (list: CalendarEntry[]) => CalendarEntry[], id?: string) {
+    setCalendarEntries(previous => previous.map((list, index) => index === calendarKey ? update(list) : list))
+    setDrafts(previous => {
+      const next = { ...previous }
+      delete next[draftKey(id)]
+      return next
+    })
+  }
+
+  function saveSchedule() {
+    if (!editor) return
+    const title = editor.title.trim()
+    const startDate = +new Date(`${editor.start}T00:00:00`)
+    const endDate = +new Date(`${editor.end}T00:00:00`)
+    if (!title || !Number.isFinite(startDate) || !Number.isFinite(endDate) || startDate > endDate) {
+      setEditorError(!title ? '일정 제목을 입력해 주세요.' : '시작일과 종료일을 확인해 주세요.')
+      return
+    }
+    const entry = { id: editor.id ?? `added-${nextEntryId.current++}`, title, type: editor.type, start: startDate, end: endDate }
+    updateEntries(list => editor.id ? list.map(item => item.id === entry.id ? entry : item) : [...list, entry], editor.id)
+    setMonth(new Date(startDate))
+    if (isShared) setSharedDay(startDate)
+    else {
+      setSelected(startDate)
+      setRangeEnd(null)
+      setChoosingEnd(false)
+    }
+    setActiveId(entry.id)
+    closeEditor('일정을 저장했습니다.')
+  }
+
+  function deleteSchedule() {
+    if (!editor?.id) return
+    updateEntries(list => list.filter(entry => entry.id !== editor.id), editor.id)
+    setActiveId(null)
+    closeEditor('일정을 삭제했습니다.')
+  }
+
+  function saveDraft() {
+    if (!editor) return
+    setDrafts(previous => ({ ...previous, [draftKey(editor.id)]: editor }))
+    closeEditor(editor.id
+      ? '임시저장했습니다. 해당 일정을 다시 누르면 이어서 편집할 수 있습니다.'
+      : '임시저장했습니다. 일정 추가 버튼을 다시 누르면 이어서 편집할 수 있습니다.')
+  }
+
   function selectSharedDay(day: Date, entry?: CalendarEntry) {
     setSharedDay(+day)
-    setActiveId(entry?.id ?? null)
+    if (entry) openEditor(entry)
+    else setActiveId(null)
   }
 
   function selectDay(day: Date) {
@@ -177,7 +274,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
     const inSelection = isShared ? value === sharedDay : value >= start && value <= end
     const endpoint = isShared ? inSelection : value === start || value === end
     const types = isShared ? [] : [...new Set(
-      personalEntries.filter(entry => overlaps(entry, value)).map(entry => entry.type),
+      entries.filter(entry => overlaps(entry, value)).map(entry => entry.type as keyof typeof personalTypes),
     )]
 
     return <button type="button" className="calendar-day"
@@ -216,7 +313,12 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
       <div className="calendar-switch calendar-view-switch" role="group" aria-label="캘린더 전환">
         {[false, true].map(value => (
           <button key={String(value)} type="button" className="calendar-button" aria-pressed={isShared === value}
-            onClick={() => { setIsShared(value); setActiveId(null) }}>
+            onClick={() => {
+              if (isShared === value) return
+              closeEditor()
+              setIsShared(value)
+              setActiveId(null)
+            }}>
             {value ? '공유 캘린더' : '개인 캘린더'}
           </button>
         ))}
@@ -225,11 +327,11 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
       {isShared ? <section className="card calendar-card">
         <div className="calendar-shared-toolbar">
           <select className="calendar-button" aria-label="공유 캘린더 선택" value={calendarIndex}
-            onChange={event => { setCalendarIndex(Number(event.target.value)); setActiveId(null) }}>
+            onChange={event => { closeEditor(); setCalendarIndex(Number(event.target.value)); setActiveId(null) }}>
             {sharedCalendars.map((calendar, index) => <option key={calendar.name} value={index}>{calendar.name}</option>)}
           </select>
           {monthControls}
-          <AddButton>일정 추가</AddButton>
+          <AddButton onClick={() => openEditor()}>일정 추가</AddButton>
         </div>
         <div className="calendar-shared-info">
           <Legend types={sharedTypes} />
@@ -238,14 +340,14 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
         <div className="calendar-scroll">
           <div className="calendar-shared-grid">
             {weekdayRow}
-            {weeks.map(days => <SharedWeek key={+days[0]} days={days} entries={currentCalendar.entries}
+            {weeks.map(days => <SharedWeek key={+days[0]} days={days} entries={entries}
               renderDay={renderDay} onEvent={selectSharedDay} onMore={selectSharedDay} />)}
           </div>
         </div>
         {sharedDay !== null && <section className="calendar-shared-records" aria-label="선택한 날짜의 일정">
           <h2>{dateLabel(sharedDay)}</h2>
-          <RecordList entries={currentCalendar.entries.filter(entry => overlaps(entry, sharedDay))}
-            types={sharedTypes} activeId={activeId} onSelect={entry => setActiveId(entry.id)} />
+          <RecordList entries={entries.filter(entry => overlaps(entry, sharedDay))}
+            types={sharedTypes} activeId={activeId} onSelect={selectRecord} />
         </section>}
       </section> : <div className="calendar-personal">
         <section className="card calendar-card" aria-label="개인 월별 달력">
@@ -268,18 +370,47 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
             <p aria-live="polite">{dateLabel(start, end)}</p>
             {rangeMode && rangeEnd === null && <p>{choosingEnd ? '종료일' : '시작일'}을 선택해 주세요.</p>}
           </div>
-          <RecordList entries={personalEntries.filter(entry => overlaps(entry, start, end))}
-            types={personalTypes} activeId={activeId} onSelect={entry => setActiveId(entry.id)} />
-          <AddButton>개인 일정 추가</AddButton>
+          <RecordList entries={entries.filter(entry => overlaps(entry, start, end))}
+            types={personalTypes} activeId={activeId} onSelect={selectRecord} />
+          <AddButton onClick={() => openEditor()}>개인 일정 추가</AddButton>
         </section>
       </div>}
 
-      <div className="calendar-footer" role="group" aria-label="일정 관리">
-        <button type="button" className="calendar-button calendar-delete" disabled>삭제</button>
-        <button type="button" className="calendar-button" disabled>취소</button>
-        <button type="button" className="calendar-button" disabled>임시저장</button>
-        <button type="button" className="calendar-button calendar-primary" disabled>저장</button>
-      </div>
+      <form onSubmit={event => { event.preventDefault(); saveSchedule() }}>
+        {editor && <section key={editor.id ?? 'new'} className="card calendar-card calendar-editor"
+          aria-labelledby="calendar-editor-title">
+          <h2 id="calendar-editor-title">{editor.id ? '일정 수정' : '일정 추가'}</h2>
+          <label>제목
+            <input autoFocus required value={editor.title}
+              onChange={event => setEditor({ ...editor, title: event.target.value })} />
+          </label>
+          {isShared && <label>유형
+            <select value={editor.type} onChange={event => setEditor({ ...editor, type: event.target.value })}>
+              {Object.entries(sharedTypes).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>}
+          <div className="calendar-editor-dates">
+            <label>시작일
+              <input type="date" required value={editor.start} onChange={event => {
+                const value = event.target.value
+                setEditor({ ...editor, start: value, end: editor.end < value ? value : editor.end })
+              }} />
+            </label>
+            <label>종료일
+              <input type="date" required min={editor.start} value={editor.end}
+                onChange={event => setEditor({ ...editor, end: event.target.value })} />
+            </label>
+          </div>
+          {editorError && <p role="alert">{editorError}</p>}
+        </section>}
+        <div className="calendar-footer" role="group" aria-label="일정 관리">
+          <button type="button" className="calendar-button calendar-delete" disabled={!editor?.id} onClick={deleteSchedule}>삭제</button>
+          <button type="button" className="calendar-button" disabled={!editor} onClick={() => closeEditor('편집을 취소했습니다.')}>취소</button>
+          <button type="button" className="calendar-button" disabled={!editor} onClick={saveDraft}>임시저장</button>
+          <button type="submit" className="calendar-button calendar-primary" disabled={!editor}>저장</button>
+        </div>
+        <p className="calendar-feedback" role="status">{feedback}</p>
+      </form>
     </main>
   </>
 }

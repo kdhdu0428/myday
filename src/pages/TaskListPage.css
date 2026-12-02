@@ -27,6 +27,14 @@
   box-shadow: inset 0 1px 0 #ffffffb3, 0 .2rem .5rem #9349641a;
 }
 
+.task-selected-category {
+  padding-inline: .3em;
+  border-radius: .3em;
+  background: #f2ecfa;
+  color: #634586;
+  box-decoration-break: clone;
+}
+
 .task-add {
   display: inline-flex;
   gap: .35rem;

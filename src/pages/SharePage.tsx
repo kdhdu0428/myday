@@ -1,17 +1,13 @@
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { sampleDate, taskCategories } from '../data/home'
+import { shareSamples } from '../data/taskCategorySamples'
 import './BrowsePages.css'
 import './TaskRegistrationPage.css'
 import './TaskRegistrationDetailsPage.css'
 import './SharePage.css'
 
 const shareCards = taskCategories.filter((category) => category.id === 'shared' || category.id === 'projects')
-
-const samples = {
-  shared: { title: '주간 업무 회의', details: '이번 주 일정과 담당 업무를 함께 확인합니다.' },
-  projects: { title: '서비스 화면 개선', details: '화면 초안 검토를 마쳤습니다. 다음 회의에서 수정 사항을 확인합니다.' },
-}
 
 export function SharePage() {
   return (
@@ -41,7 +37,7 @@ export function SharePage() {
               <div className="task-registration-fields share-card-fields">
                 <label>
                   제목
-                  <input type="text" defaultValue={samples[id].title} />
+                  <input type="text" defaultValue={shareSamples[id].title} />
                 </label>
                 <label>
                   날짜
@@ -49,7 +45,7 @@ export function SharePage() {
                 </label>
                 <label>
                   상세내용
-                  <textarea rows={4} defaultValue={samples[id].details} />
+                  <textarea rows={4} defaultValue={shareSamples[id].details} />
                 </label>
                 <button className="task-group-add" type="button" aria-label={`${title} 항목 추가`} disabled>
                   <Icon name="plus" /> 항목 추가

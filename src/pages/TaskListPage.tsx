@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
+import type { TaskCategory } from '../data/home'
 import {
   deleteTask, deleteTaskNotes, getDeletedTasks, getTaskList, getTaskNotes, restoreTask, saveTaskNotes,
 } from '../data/taskList'
@@ -15,12 +16,12 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'UTC',
 })
 
-export function TaskListPage() {
+export function TaskListPage({ category }: { category: TaskCategory | undefined }) {
   const [selectedStatus, setSelectedStatus] = useState<(typeof statuses)[number]>('전체')
   const [hideDeleteButtons, setHideDeleteButtons] = useState(false)
   const [completionById, setCompletionById] = useState<Record<string, boolean>>({})
-  const [remainingTasks, setRemainingTasks] = useState(getTaskList)
-  const [deletedTasks, setDeletedTasks] = useState(getDeletedTasks)
+  const [remainingTasks, setRemainingTasks] = useState(() => getTaskList(category?.id))
+  const [deletedTasks, setDeletedTasks] = useState(() => getDeletedTasks(category?.id))
   const [showDeletedTasks, setShowDeletedTasks] = useState(false)
   const [savedNotes, setSavedNotes] = useState(getTaskNotes)
   const [notes, setNotes] = useState(savedNotes)
@@ -36,8 +37,8 @@ export function TaskListPage() {
     : tasks.filter((task) => task.completed === (selectedStatus === '완료'))
 
   function refreshTaskLists() {
-    setRemainingTasks(getTaskList())
-    setDeletedTasks(getDeletedTasks())
+    setRemainingTasks(getTaskList(category?.id))
+    setDeletedTasks(getDeletedTasks(category?.id))
   }
 
   function removeTask(id: string) {
@@ -68,7 +69,9 @@ export function TaskListPage() {
         <div className="task-page-heading">
           <div className="summary-title">
             <span className="icon-box pink"><Icon name="tasks" /></span>
-            <h1>할 일 목록</h1>
+            <h1>
+              {category ? <><span className="task-selected-category">{category.title}</span> 목록</> : '할 일 목록'}
+            </h1>
           </div>
           <a href="?view=task-register" className="more-button task-add">
             <Icon name="plus" />

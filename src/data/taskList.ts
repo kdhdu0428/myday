@@ -1,3 +1,6 @@
+import { sampleDate, type TaskCategory } from './home'
+import { shareSamples, taskGroups } from './taskCategorySamples'
+
 export type TaskListItem = {
   id: string
   title: string
@@ -37,13 +40,43 @@ function getDeletedIds(): Set<string> {
   return new Set(JSON.parse(sessionStorage.getItem(deletedTasksKey) ?? '[]'))
 }
 
-export function getTaskList(): TaskListItem[] {
-  const deletedIds = getDeletedIds()
-  return [...getRegisteredTasks(), ...sampleTasks].filter((task) => !deletedIds.has(task.id))
+function getTasks(category?: TaskCategory['id']): TaskListItem[] {
+  if (!category) return [...getRegisteredTasks(), ...sampleTasks]
+
+  const group = taskGroups.find(({ id }) => id === category)
+  if (group) {
+    const date = new Date(sampleDate)
+    if (category === 'tomorrow') date.setUTCDate(date.getUTCDate() + 1)
+
+    return group.items.map((title, index) => ({
+      id: `category-${category}-${index}`,
+      title,
+      date: date.toISOString().slice(0, 10),
+      completed: false,
+      progress: 0,
+    }))
+  }
+
+  if (category === 'shared' || category === 'projects') {
+    return [{
+      ...shareSamples[category],
+      id: `category-${category}-0`,
+      date: sampleDate,
+      completed: false,
+      progress: 0,
+    }]
+  }
+
+  return []
 }
 
-export function getDeletedTasks(): TaskListItem[] {
-  const tasksById = new Map([...getRegisteredTasks(), ...sampleTasks].map((task) => [task.id, task]))
+export function getTaskList(category?: TaskCategory['id']): TaskListItem[] {
+  const deletedIds = getDeletedIds()
+  return getTasks(category).filter((task) => !deletedIds.has(task.id))
+}
+
+export function getDeletedTasks(category?: TaskCategory['id']): TaskListItem[] {
+  const tasksById = new Map(getTasks(category).map((task) => [task.id, task]))
   return [...getDeletedIds()].reverse().flatMap((id) => {
     const task = tasksById.get(id)
     return task ? [task] : []

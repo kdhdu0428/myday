@@ -171,6 +171,23 @@
 }
 
 .calendar-shared-records { display: grid; gap: .65rem; margin-top: 1rem; }
+.calendar-editor { display: grid; gap: .75rem; margin-bottom: 1rem; }
+.calendar-editor label { display: grid; gap: .25rem; min-width: 0; font-size: .875rem; font-weight: 650; }
+.calendar-editor :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  padding: .45rem .65rem;
+  border: 1px solid var(--calendar-border);
+  border-radius: .65rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.calendar-editor-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.calendar-editor [role="alert"] { color: #9a4650; font-size: .875rem; }
+.calendar-feedback { color: var(--calendar-green); font-size: .875rem; }
+.calendar-feedback:not(:empty) { margin-top: .6rem; }
+.calendar-footer .calendar-button:disabled { opacity: .55; }
 .calendar-footer {
   display: flex;
   flex-wrap: wrap;
