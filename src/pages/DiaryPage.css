@@ -118,11 +118,25 @@
 }
 
 .diary-mood {
-  margin: 0;
-  padding: .6rem 1rem .9rem;
+  padding: .9rem 1rem;
 }
 
-.diary-mood legend { padding-inline: .35rem; font-weight: 750; }
+.diary-mood fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.diary-mood-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 3rem;
+}
+
+#diary-mood-title { font-weight: 750; }
 
 .diary-mood-options,
 .diary-actions,
@@ -173,10 +187,54 @@
 .diary-actions { justify-content: space-between; }
 .diary-actions-right { margin-inline-start: auto; justify-content: flex-end; }
 .diary-actions button { border: 1px solid transparent; }
-.diary-actions .diary-delete { border-color: #c47b79; background: #fff; color: #934240; }
+.diary-page .diary-delete { border: 1px solid #c47b79; background: #fff; color: #934240; }
 .diary-actions .diary-cancel { border-color: #e6dfe9; background: #fff; color: #5d5867; }
 .diary-actions .diary-draft { background: #f4e9d8; color: #745433; }
 .diary-actions .diary-save { background: #306c50; color: #fff; }
+.diary-actions .diary-save:not(:disabled) { cursor: pointer; }
+
+.diary-archive h2 { font-size: 1.15rem; }
+.diary-archive > p { margin-top: .65rem; color: #655e69; }
+.diary-archive > p:empty { margin: 0; }
+
+.diary-archive ul {
+  display: grid;
+  gap: .5rem;
+  margin: .75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diary-archive-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .5rem;
+  padding: .65rem .8rem;
+  border: 1px solid #eee9e9;
+  border-radius: .75rem;
+  background: #fbf9f6;
+}
+
+.diary-archive-entry button { cursor: pointer; }
+
+.diary-archive summary { cursor: pointer; overflow-wrap: anywhere; }
+.diary-archive summary time { font-weight: 650; }
+.diary-archive-mood { margin-inline-start: .6rem; }
+
+.diary-archive-preview {
+  display: block;
+  margin-top: .25rem;
+  overflow: hidden;
+  color: #655e69;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diary-archive details[open] .diary-archive-preview { display: none; }
+.diary-archive details > div { margin-top: .65rem; }
+.diary-archive h3 { font-size: .95rem; }
+.diary-archive details p { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 42rem) {
   .diary-lookup { grid-column: 1 / -1; }

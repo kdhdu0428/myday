@@ -1,7 +1,7 @@
 import { useRef, useState, type SubmitEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
-import { sampleDate, sampleWeather, weatherIcons } from '../data/home'
+import { sampleWeather, weatherIcons } from '../data/home'
 import './BrowsePages.css'
 import './DiaryPage.css'
 
@@ -16,7 +16,30 @@ const moods = [
   { label: '보통', emoji: '😐' },
   { label: '나쁨', emoji: '🙁' },
   { label: '매우 나쁨', emoji: '😢' },
-]
+] as const
+
+type Mood = (typeof moods)[number]['label']
+
+type SavedDiary = {
+  id: string
+  date: string
+  emotion: string
+  gratitude: string
+  mood: Mood | ''
+}
+
+const diaryStorageKey = 'my-day.saved-diaries'
+
+function readSavedDiaries(): SavedDiary[] {
+  return JSON.parse(localStorage.getItem(diaryStorageKey) ?? '[]')
+}
+
+function getToday() {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
 
 function isValidDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return false
@@ -26,15 +49,64 @@ function isValidDate(value: string) {
 }
 
 export function DiaryPage() {
-  const [lookupDate, setLookupDate] = useState(sampleDate)
+  const today = getToday()
+  const [lookupDate, setLookupDate] = useState(today)
   const [showDateError, setShowDateError] = useState(false)
+  const [emotion, setEmotion] = useState('')
+  const [gratitude, setGratitude] = useState('')
+  const [mood, setMood] = useState<Mood | ''>('')
+  const [savedDiaries, setSavedDiaries] = useState<SavedDiary[] | null>(() => {
+    try {
+      return readSavedDiaries()
+    } catch {
+      return null
+    }
+  })
+  const [storageError, setStorageError] = useState('')
   const datePicker = useRef<HTMLInputElement>(null)
   const validDate = isValidDate(lookupDate)
   const weatherIcon = weatherIcons[sampleWeather.condition]
+  const hasDiaryText = Boolean(emotion.trim() || gratitude.trim())
 
   function validateLookup(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setShowDateError(!validDate)
+  }
+
+  function saveDiary() {
+    if (!hasDiaryText) return
+
+    try {
+      const entry: SavedDiary = {
+        id: crypto.randomUUID(),
+        date: getToday(),
+        emotion: emotion.trim(),
+        gratitude: gratitude.trim(),
+        mood,
+      }
+      const entries = [entry, ...readSavedDiaries()]
+      localStorage.setItem(diaryStorageKey, JSON.stringify(entries))
+      setSavedDiaries(entries)
+      setEmotion('')
+      setGratitude('')
+      setMood('')
+      setStorageError('')
+    } catch {
+      setStorageError('일기를 저장할 수 없습니다. 브라우저 저장 공간을 확인해 주세요.')
+    }
+  }
+
+  function deleteDiary(id: string) {
+    if (!window.confirm('이 일기를 삭제할까요?')) return
+
+    try {
+      const entries = readSavedDiaries().filter((entry) => entry.id !== id)
+      localStorage.setItem(diaryStorageKey, JSON.stringify(entries))
+      setSavedDiaries(entries)
+      setStorageError('')
+    } catch {
+      setStorageError('일기를 삭제할 수 없습니다. 브라우저 저장 공간을 확인해 주세요.')
+    }
   }
 
   return (
@@ -46,7 +118,7 @@ export function DiaryPage() {
             <span className="icon-box diary"><Icon name="diary" /></span>
             <div>
               <h1>일기 작성</h1>
-              <time dateTime={sampleDate}>{dateFormatter.format(new Date(sampleDate))}</time>
+              <time dateTime={today}>{dateFormatter.format(new Date(today))}</time>
             </div>
           </div>
           <div className="diary-weather" aria-label="오늘의 날씨">
@@ -98,34 +170,77 @@ export function DiaryPage() {
         <div className="diary-editors">
           <label className="card diary-editor diary-editor-emotion">
             <span>감정 일기</span>
-            <textarea placeholder="오늘 어떤 감정을 느꼈나요?" />
+            <textarea placeholder="오늘 어떤 감정을 느꼈나요?" value={emotion} onChange={(event) => setEmotion(event.target.value)} />
           </label>
           <label className="card diary-editor diary-editor-gratitude">
             <span>감사 일기</span>
-            <textarea placeholder="오늘 감사했던 일을 적어 보세요." />
+            <textarea placeholder="오늘 감사했던 일을 적어 보세요." value={gratitude} onChange={(event) => setGratitude(event.target.value)} />
           </label>
         </div>
 
-        <fieldset className="card diary-mood">
-          <legend>오늘의 평균 기분</legend>
-          <div className="diary-mood-options">
-            {moods.map(({ label, emoji }) => (
-              <label key={label}>
-                <input type="radio" name="diary-mood" value={label} />
-                <span><span aria-hidden="true">{emoji}</span>{label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <div className="card diary-mood">
+          <fieldset aria-labelledby="diary-mood-title">
+            <div className="diary-mood-row">
+              <span id="diary-mood-title">오늘의 평균 기분</span>
+              <div className="diary-mood-options">
+                {moods.map(({ label, emoji }) => (
+                  <label key={label}>
+                    <input type="radio" name="diary-mood" value={label} checked={mood === label} onChange={() => setMood(label)} />
+                    <span><span aria-hidden="true">{emoji}</span>{label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </fieldset>
+        </div>
 
         <div className="diary-actions">
           <button type="button" className="more-button diary-delete" disabled>삭제</button>
           <div className="diary-actions-right">
             <button type="button" className="more-button diary-cancel" disabled>취소</button>
             <button type="button" className="more-button diary-draft" disabled>임시저장</button>
-            <button type="button" className="more-button diary-save" disabled>저장</button>
+            <button type="button" className="more-button diary-save" disabled={!hasDiaryText} onClick={saveDiary}>저장</button>
           </div>
         </div>
+
+        <section className="card diary-archive" aria-labelledby="diary-archive-title">
+          <h2 id="diary-archive-title">일기 목록</h2>
+          <p role="status">{storageError}</p>
+          {savedDiaries === null ? (
+            <p>저장된 일기를 불러올 수 없습니다.</p>
+          ) : savedDiaries.length === 0 ? (
+            <p>아직 저장한 일기가 없습니다.</p>
+          ) : (
+            <ul>
+              {savedDiaries.map((entry) => (
+                <li key={entry.id} className="diary-archive-entry">
+                  <details>
+                    <summary>
+                      <time dateTime={entry.date}>{dateFormatter.format(new Date(entry.date))}</time>
+                      {entry.mood && (
+                        <span className="diary-archive-mood">
+                          <span aria-hidden="true">{moods.find(({ label }) => label === entry.mood)?.emoji}</span>
+                          {' '}{entry.mood}
+                        </span>
+                      )}
+                      <span className="diary-archive-preview">{entry.emotion || entry.gratitude}</span>
+                    </summary>
+                    {entry.emotion && <div><h3>감정 일기</h3><p>{entry.emotion}</p></div>}
+                    {entry.gratitude && <div><h3>감사 일기</h3><p>{entry.gratitude}</p></div>}
+                  </details>
+                  <button
+                    type="button"
+                    className="more-button diary-delete"
+                    aria-label={`${entry.date} 일기 삭제`}
+                    onClick={() => deleteDiary(entry.id)}
+                  >
+                    삭제
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </main>
     </>
   )
