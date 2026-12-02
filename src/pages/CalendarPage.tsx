@@ -254,6 +254,13 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
     setActiveId(null)
   }
 
+  function switchCalendar(nextShared: boolean) {
+    if (isShared === nextShared) return
+    closeEditor()
+    setIsShared(nextShared)
+    setActiveId(null)
+  }
+
   function moveMonth(offset: number) {
     setMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1))
     setSharedDay(null)
@@ -311,23 +318,16 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
           <span className="icon-box tasks"><Icon name="calendar" /></span>
           <h1>캘린더</h1>
         </div>
+      </div>
+      <div className="calendar-switch calendar-view-switch" role="group" aria-label="캘린더 전환">
+        <button type="button" className="calendar-button" data-view="personal"
+          aria-pressed={!isShared} onClick={() => switchCalendar(false)}>개인 캘린더</button>
+        <span className="calendar-view-separator" aria-hidden="true">/</span>
+        <button type="button" className="calendar-button" data-view="shared"
+          aria-pressed={isShared} onClick={() => switchCalendar(true)}>공유 캘린더</button>
         {isShared && <a className="calendar-button calendar-share-link" href="?view=share">
           공유 페이지 이동
         </a>}
-      </div>
-      <div className="calendar-switch calendar-view-switch" role="group" aria-label="캘린더 전환">
-        {[false, true].map(value => (
-          <button key={String(value)} type="button" className="calendar-button"
-            data-view={value ? 'shared' : 'personal'} aria-pressed={isShared === value}
-            onClick={() => {
-              if (isShared === value) return
-              closeEditor()
-              setIsShared(value)
-              setActiveId(null)
-            }}>
-            {value ? '공유 캘린더' : '개인 캘린더'}
-          </button>
-        ))}
       </div>
 
       {isShared ? <section className="card calendar-card">
