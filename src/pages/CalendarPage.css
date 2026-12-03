@@ -35,8 +35,8 @@
   justify-items: start;
   gap: 1.15rem;
 }
-.calendar-share-link { text-decoration: none; }
-.calendar-share-link:focus-visible { outline: 2px solid var(--calendar-green); outline-offset: 2px; }
+.calendar-page a.calendar-button { text-decoration: none; }
+.calendar-page a.calendar-button:focus-visible { outline: 2px solid var(--calendar-green); outline-offset: 2px; }
 .calendar-button svg { width: 1rem; height: 1rem; }
 .calendar-button.calendar-primary { background: var(--calendar-green); color: #fff; border-color: transparent; }
 .calendar-button.calendar-delete { color: #9a4650; margin-inline-end: auto; }

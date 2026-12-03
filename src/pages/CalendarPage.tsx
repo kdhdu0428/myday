@@ -6,6 +6,7 @@ import {
   type CalendarEntry,
 } from '../data/calendar'
 import { useSavedDiaries } from '../data/diaries'
+import { taskListHref } from '../data/taskPeriods'
 import { saveTodoDetails, sortTodosByDueDate, useTodoMutation, useTodos } from '../data/todos'
 import './BrowsePages.css'
 import './CalendarPage.css'
@@ -411,6 +412,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
           <span className="icon-box tasks"><Icon name="calendar" /></span>
           <h1>캘린더</h1>
         </div>
+        {!isShared && <a className="calendar-button" href={taskListHref}>할 일</a>}
       </div>
       <div className="calendar-switch calendar-view-switch" role="group" aria-label="캘린더 전환">
         <button type="button" className="calendar-button" data-view="personal"
@@ -418,9 +420,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
         <span className="calendar-view-separator" aria-hidden="true">/</span>
         <button type="button" className="calendar-button" data-view="shared"
           aria-pressed={isShared} onClick={() => switchCalendar(true)}>공유 캘린더</button>
-        {isShared && <a className="calendar-button calendar-share-link" href="?view=share">
-          공유 페이지 이동
-        </a>}
+        {isShared && <a className="calendar-button" href="?view=share">공유 페이지 이동</a>}
       </div>
 
       {isShared ? <section className="card calendar-card">
