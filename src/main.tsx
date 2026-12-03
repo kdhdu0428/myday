@@ -17,7 +17,9 @@ function getCurrentPage() {
     case 'tasks': return <TaskListPage category={taskCategories.find(({ id }) => id === params.get('category'))} />
     case 'task-register':
       if (params.get('step') === '3') return <SharePage />
-      return params.get('step') === '2' ? <TaskRegistrationDetailsPage /> : <TaskRegistrationPage />
+      return params.get('step') === '2'
+        ? <TaskRegistrationDetailsPage todoId={params.get('id')} />
+        : <TaskRegistrationPage />
     case 'diary': return <DiaryPage />
     case 'calendar': return <CalendarPage />
     case 'shared-calendar': return <CalendarPage shared />

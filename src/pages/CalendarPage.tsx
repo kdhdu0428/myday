@@ -5,6 +5,7 @@ import {
   calendarToday, monthDate, personalEntries, personalTypes, sharedCalendars, sharedTypes,
   type CalendarEntry,
 } from '../data/calendar'
+import { useTodos } from '../data/todos'
 import './BrowsePages.css'
 import './CalendarPage.css'
 
@@ -12,6 +13,7 @@ const weekdays = ['일', '월', '화', '수', '목', '금', '토']
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long' })
 type EntryTypes = Record<string, { label: string; tone: string }>
 type ScheduleDraft = { id?: string; title: string; type: string; start: string; end: string }
+type CalendarRecord = CalendarEntry & { completed?: boolean }
 
 function inputDate(value: number) {
   const date = new Date(value)
@@ -52,7 +54,7 @@ function AddButton({ children, onClick }: { children: string; onClick: () => voi
 }
 
 function RecordList({ entries, types, activeId, onSelect }: {
-  entries: CalendarEntry[]
+  entries: CalendarRecord[]
   types: EntryTypes
   activeId: string | null
   onSelect: (entry: CalendarEntry) => void
@@ -64,7 +66,10 @@ function RecordList({ entries, types, activeId, onSelect }: {
       <li key={entry.id}>
         <button type="button" className="calendar-record" data-tone={types[entry.type].tone}
           aria-pressed={activeId === entry.id} onClick={() => onSelect(entry)}>
-          <span>{types[entry.type].label}</span>
+          <span>
+            {types[entry.type].label}
+            {entry.completed !== undefined && (entry.completed ? ' · 완료' : ' · 미완료')}
+          </span>
           <strong>{entry.title}</strong>
           <small>{dateLabel(entry.start, entry.end)}</small>
         </button>
@@ -120,6 +125,7 @@ function SharedWeek({ days, entries, renderDay, onEvent, onMore }: {
 
 export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const [isShared, setIsShared] = useState(shared)
+  const todoQuery = useTodos(!isShared)
   const [month, setMonth] = useState(calendarToday)
   const [selected, setSelected] = useState(+calendarToday)
   const [rangeMode, setRangeMode] = useState(false)
@@ -137,11 +143,27 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const [editorError, setEditorError] = useState('')
   const nextEntryId = useRef(0)
   const calendarKey = isShared ? calendarIndex + 1 : 0
-  const entries = calendarEntries[calendarKey]
+  const todos: CalendarRecord[] = !isShared && todoQuery.status === 'ready'
+    ? todoQuery.data.flatMap(todo => {
+      if (!todo.due_date) return []
+      const day = +new Date(`${todo.due_date}T00:00:00`)
+      if (!Number.isFinite(day)) return []
+      return [{
+        id: todo.id,
+        title: todo.title,
+        type: 'task',
+        start: day,
+        end: day,
+        completed: todo.is_completed,
+      }]
+    })
+    : []
+  const entries = isShared ? calendarEntries[calendarKey] : [...calendarEntries[0], ...todos]
   const currentCalendar = sharedCalendars[calendarIndex]
   const start = Math.min(selected, rangeEnd ?? selected)
   const end = Math.max(selected, rangeEnd ?? selected)
   const weeks = getWeeks(month)
+  const selectedEntries = isShared ? [] : entries.filter(entry => overlaps(entry, start, end))
 
   function draftKey(id?: string) {
     return `${calendarKey}:${id ?? 'new'}`
@@ -262,7 +284,13 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
   }
 
   function moveMonth(offset: number) {
-    setMonth(new Date(month.getFullYear(), month.getMonth() + offset, 1))
+    const nextMonth = new Date(month.getFullYear(), month.getMonth() + offset, 1)
+    setMonth(nextMonth)
+    if (!isShared) {
+      setSelected(+nextMonth)
+      setRangeEnd(null)
+      setChoosingEnd(false)
+    }
     setSharedDay(null)
     setActiveId(null)
   }
@@ -376,8 +404,18 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
             <p aria-live="polite">{dateLabel(start, end)}</p>
             {rangeMode && rangeEnd === null && <p>{choosingEnd ? '종료일' : '시작일'}을 선택해 주세요.</p>}
           </div>
-          <RecordList entries={entries.filter(entry => overlaps(entry, start, end))}
-            types={personalTypes} activeId={activeId} onSelect={selectRecord} />
+          {(selectedEntries.length > 0 || todoQuery.status === 'ready') && (
+            <RecordList entries={selectedEntries}
+              types={personalTypes} activeId={activeId} onSelect={selectRecord} />
+          )}
+          {todoQuery.status === 'loading' && (
+            <p className="empty-message" role="status">할 일을 불러오는 중이에요.</p>
+          )}
+          {todoQuery.status === 'error' && <p className="empty-message" role="alert">{todoQuery.message}</p>}
+          {todoQuery.status === 'ready' && selectedEntries.length > 0 &&
+            !selectedEntries.some(entry => entry.type === 'task') && (
+              <p className="empty-message">선택한 날짜에 할 일이 없어요.</p>
+            )}
           <AddButton onClick={() => openEditor()}>개인 일정 추가</AddButton>
         </section>
       </div>}

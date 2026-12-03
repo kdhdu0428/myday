@@ -5,6 +5,7 @@ import { sampleDate, type TaskCategory } from '../data/home'
 import {
   deleteTask, deleteTaskNotes, getDeletedTasks, getTaskList, getTaskNotes, restoreTask, saveTaskNotes,
 } from '../data/taskList'
+import { deleteStoredTodo, toggleTodoCompletion, useTodoMutation, useTodos } from '../data/todos'
 import { TaskRegistrationForm } from './TaskRegistrationPage'
 import './TaskListPage.css'
 import './TaskRegistrationPage.css'
@@ -29,6 +30,16 @@ const periodDates = {
   weekly: [offsetSampleDate(weekStartOffset), offsetSampleDate(weekStartOffset + 6)],
 } as const
 
+function getDatePeriod(period: (typeof taskPeriods)[number]['id']) {
+  const now = new Date()
+  const date = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+  const startOffset = period === 'weekly' ? -date.getUTCDay() : Number(period === 'tomorrow')
+  date.setUTCDate(date.getUTCDate() + startOffset)
+  const start = date.toISOString().slice(0, 10)
+  if (period === 'weekly') date.setUTCDate(date.getUTCDate() + 6)
+  return [start, date.toISOString().slice(0, 10)]
+}
+
 const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
   year: 'numeric',
   month: 'long',
@@ -37,26 +48,44 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
 })
 
 export function TaskListPage({ category }: { category: TaskCategory | undefined }) {
+  const categoryId = category?.id
+  const datePeriod = categoryId === 'today' || categoryId === 'tomorrow' || categoryId === 'weekly'
+    ? categoryId
+    : undefined
+  const usesSupabase = !categoryId || Boolean(datePeriod)
+  const todoQuery = useTodos(usesSupabase)
+  const { isPending, run } = useTodoMutation()
   const registrationDialog = useRef<HTMLDialogElement>(null)
   const [selectedStatus, setSelectedStatus] = useState<(typeof statuses)[number]>('전체')
   const [priorityPeriod, setPriorityPeriod] = useState<(typeof taskPeriods)[number]['id']>('today')
   const [hideDeleteButtons, setHideDeleteButtons] = useState(false)
   const [completionById, setCompletionById] = useState<Record<string, boolean>>({})
-  const [remainingTasks, setRemainingTasks] = useState(() => getTaskList(category?.id))
-  const [deletedTasks, setDeletedTasks] = useState(() => getDeletedTasks(category?.id))
+  const [remainingTasks, setRemainingTasks] = useState(() => usesSupabase ? [] : getTaskList(categoryId))
+  const [deletedTasks, setDeletedTasks] = useState(() => usesSupabase ? [] : getDeletedTasks(categoryId))
   const [showDeletedTasks, setShowDeletedTasks] = useState(false)
   const [savedNotes, setSavedNotes] = useState(getTaskNotes)
   const [notes, setNotes] = useState(savedNotes)
   const isPriority = category?.id === 'priority'
-  const [periodStart, periodEnd] = periodDates[priorityPeriod]
-  const isInSelectedPeriod = ({ date }: { date: string }) =>
-    !isPriority || (date >= periodStart && date <= periodEnd)
+  const period = datePeriod ? getDatePeriod(datePeriod) : isPriority ? periodDates[priorityPeriod] : undefined
+  const isInSelectedPeriod = ({ date }: { date: string | null }) =>
+    !period || (date !== null && date >= period[0] && date <= period[1])
   const visibleDeletedTasks = deletedTasks.filter(isInSelectedPeriod)
-  const tasks = remainingTasks.filter(isInSelectedPeriod).map((task) => ({
+  const localTasks = remainingTasks.map((task) => ({
     ...task,
     completed: completionById[task.id] ?? task.completed,
     progress: task.completed ? 0 : task.progress,
   }))
+  const storedTasks = todoQuery.status === 'ready' ? todoQuery.data.map((todo) => ({
+    id: todo.id,
+    title: todo.title,
+    date: todo.due_date,
+    details: todo.description,
+    completed: todo.is_completed,
+    progress: 0,
+  })) : []
+  const tasks = (usesSupabase ? storedTasks : localTasks).filter(isInSelectedPeriod)
+  const isLoading = usesSupabase && todoQuery.status === 'loading'
+  const loadError = usesSupabase && todoQuery.status === 'error' ? todoQuery.message : null
   const completedCount = tasks.filter((task) => task.completed).length
   const counts = [tasks.length, tasks.length - completedCount, completedCount]
   const visibleTasks = selectedStatus === '전체'
@@ -69,8 +98,34 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
   }
 
   function removeTask(id: string) {
+    if (usesSupabase) {
+      if (isPending || !window.confirm('이 할 일을 삭제할까요?')) return
+      void run(async () => {
+        await deleteStoredTodo(id)
+        todoQuery.updateData(rows => rows.filter(row => row.id !== id))
+        window.alert('할 일을 삭제했습니다.')
+        window.location.assign('?view=tasks')
+      })
+      return
+    }
+
     deleteTask(id)
     refreshTaskLists()
+  }
+
+  function changeCompletion(id: string, completed: boolean) {
+    if (usesSupabase) {
+      void run(async () => {
+        const updated = await toggleTodoCompletion(id, completed)
+        todoQuery.updateData(rows => rows.map(row => row.id === id
+          ? { ...row, is_completed: updated.is_completed }
+          : row))
+        window.alert(updated.is_completed ? '할 일을 완료했습니다.' : '할 일을 미완료로 변경했습니다.')
+      })
+      return
+    }
+
+    setCompletionById(previous => ({ ...previous, [id]: !completed }))
   }
 
   function recoverTask(id: string) {
@@ -145,12 +200,12 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
           {statuses.map((status, index) => (
             <div className="card" key={status}>
               <dt>{status}</dt>
-              <dd>{counts[index]}<span>개</span></dd>
+              <dd>{isLoading || loadError ? '–' : <>{counts[index]}<span>개</span></>}</dd>
             </div>
           ))}
         </dl>
 
-        <section className="card" aria-label="등록된 할 일">
+        <section className="card" aria-label="등록된 할 일" aria-busy={isLoading}>
           <div className="task-list-toolbar">
             <div className="task-filters" role="group" aria-label="완료 상태 필터">
               {statuses.map((status) => (
@@ -161,6 +216,7 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
               ))}
             </div>
             <button type="button" className="task-restore-toggle"
+              disabled={usesSupabase}
               aria-expanded={showDeletedTasks} aria-controls="deleted-task-list"
               onClick={() => setShowDeletedTasks((visible) => !visible)}>
               삭제 항목 복원
@@ -193,49 +249,56 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
             )}
           </div>
 
-          {visibleTasks.length === 0 ? (
+          {isLoading || loadError || visibleTasks.length === 0 ? (
             <div className="task-empty">
               <span className="icon-box tasks"><Icon name="tasks" /></span>
-              <p>{tasks.length === 0 ? '등록된 할 일이 없어요.' : `${selectedStatus} 항목이 없어요.`}</p>
+              {loadError ? <p role="alert">{loadError}</p> : (
+                <p role="status">{isLoading ? '할 일을 불러오는 중이에요.' :
+                  tasks.length === 0 ? '등록된 할 일이 없어요.' : `${selectedStatus} 항목이 없어요.`}</p>
+              )}
             </div>
           ) : (
             <ul className="task-list">
-              {visibleTasks.map(({ id, title, date, details, completed, progress }) => (
-                <li className={completed ? 'task-row task-row-completed' : 'task-row'} key={id}>
-                  <input type="checkbox" checked={completed} aria-label={title + ' 완료 여부'}
-                    onChange={(event) => {
-                      const checked = event.currentTarget.checked
-                      setCompletionById((previous) => ({ ...previous, [id]: checked }))
-                    }} />
-                  <div className="task-row-content">
-                    <div className="task-row-heading">
-                      <h2>{title}</h2>
-                      <a href="?view=task-register&step=2" className="task-detail" aria-label={title + ' 상세보기'}>
-                        상세보기
-                        <Icon name="chevronRight" />
-                      </a>
-                    </div>
-                    <time dateTime={date}>{dateFormatter.format(new Date(date))}</time>
-                    {details && <p className="task-row-details">{details}</p>}
-                  </div>
-                  <div className="task-row-actions">
-                    {!completed && (
-                      <div className="task-progress-ring" role="progressbar"
-                        aria-label={title + ' 진행률'} aria-valuemin={0} aria-valuemax={100}
-                        aria-valuenow={progress}
-                        style={{ backgroundImage: `conic-gradient(#bd6977 ${progress}%, #f4dce0 0)` }}>
-                        <span>{progress}%</span>
+              {visibleTasks.map(({ id, title, date, details, completed, progress }) => {
+                const detailHref = usesSupabase
+                  ? `?view=task-register&step=2&id=${encodeURIComponent(id)}`
+                  : '?view=task-register&step=2'
+
+                return (
+                  <li className={completed ? 'task-row task-row-completed' : 'task-row'} key={id}>
+                    <input type="checkbox" checked={completed} aria-label={title + ' 완료 여부'} disabled={isPending}
+                      onChange={() => changeCompletion(id, completed)} />
+                    <div className="task-row-content">
+                      <div className="task-row-heading">
+                        <h2>{usesSupabase ? <a href={detailHref}>{title}</a> : title}</h2>
+                        <a href={detailHref} className="task-detail" aria-label={title + ' 상세보기'}>
+                          상세보기
+                          <Icon name="chevronRight" />
+                        </a>
                       </div>
-                    )}
-                    {!hideDeleteButtons && (
-                      <button type="button" className="task-delete" aria-label={title + ' 삭제'}
-                        onClick={() => removeTask(id)}>
-                        삭제
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
+                      {date ? <time dateTime={date}>{dateFormatter.format(new Date(date))}</time> : <small>날짜 미지정</small>}
+                      {details && <p className="task-row-details">{details}</p>}
+                    </div>
+                    <div className="task-row-actions">
+                      {!usesSupabase && !completed && (
+                        <div className="task-progress-ring" role="progressbar"
+                          aria-label={title + ' 진행률'} aria-valuemin={0} aria-valuemax={100}
+                          aria-valuenow={progress}
+                          style={{ backgroundImage: `conic-gradient(#bd6977 ${progress}%, #f4dce0 0)` }}>
+                          <span>{progress}%</span>
+                        </div>
+                      )}
+                      {!hideDeleteButtons && (
+                        <button type="button" className="task-delete" aria-label={title + ' 삭제'}
+                          disabled={isPending}
+                          onClick={() => removeTask(id)}>
+                          삭제
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </section>

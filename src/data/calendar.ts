@@ -39,10 +39,8 @@ function sample<Type extends string>(
 
 export const personalEntries: CalendarEntry<keyof typeof personalTypes>[] = [
   sample('p1', 'event', '도서관에 책 반납하기', 0),
-  sample('p2', 'task', '이번 주 할 일 정리', 0),
   sample('p3', 'diary', '산책하며 보낸 오후', 0),
   sample('p4', 'event', '주말 나들이', 2, 2),
-  sample('p5', 'task', '책상 정리하기', 3),
   sample('p6', 'diary', '저녁에 읽은 책', 5),
 ]
 

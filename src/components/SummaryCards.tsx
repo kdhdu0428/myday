@@ -1,4 +1,4 @@
-import type { DiaryEntry, Task } from '../data/home'
+import type { DiaryEntry } from '../data/home'
 import { Icon } from './Icon'
 
 const diaryDateFormatter = new Intl.DateTimeFormat('ko-KR', {
@@ -22,24 +22,29 @@ function SummaryHeader({ section }: { section: 'tasks' | 'diary' }) {
   )
 }
 
-export function TasksCard({ tasks }: { tasks: readonly Task[] }) {
-  const total = tasks.length
-  const completed = tasks.filter((task) => task.completed).length
+export function TasksCard({ total, completed, isLoading, error }: {
+  total: number
+  completed: number
+  isLoading: boolean
+  error?: string
+}) {
   const percentage = total === 0 ? 0 : Math.round(completed / total * 100)
 
   return (
-    <section className="card summary-card" aria-labelledby="tasks-title">
+    <section className="card summary-card" aria-labelledby="tasks-title" aria-busy={isLoading}>
       <SummaryHeader section="tasks" />
       <dl className="task-stats">
-        <div><dt>전체 할 일</dt><dd>{total}<span>개</span></dd></div>
-        <div><dt>완료한 할 일</dt><dd>{completed}<span>개</span></dd></div>
+        <div><dt>전체 할 일</dt><dd>{isLoading || error ? '—' : <>{total}<span>개</span></>}</dd></div>
+        <div><dt>완료한 할 일</dt><dd>{isLoading || error ? '—' : <>{completed}<span>개</span></>}</dd></div>
       </dl>
       <div className="progress-label">
         <label htmlFor="task-progress">진행률</label>
-        <strong>{percentage}%</strong>
+        <strong>{isLoading || error ? '—' : `${percentage}%`}</strong>
       </div>
-      <progress id="task-progress" value={percentage} max={100} />
-      {total === 0 && <p className="empty-message">등록된 할 일이 없어요.</p>}
+      <progress id="task-progress" value={isLoading || error ? undefined : percentage} max={100} />
+      {isLoading && <p className="empty-message" role="status">할 일을 불러오는 중이에요.</p>}
+      {error && <p className="empty-message" role="alert">{error}</p>}
+      {!isLoading && !error && total === 0 && <p className="empty-message">등록된 할 일이 없어요.</p>}
     </section>
   )
 }

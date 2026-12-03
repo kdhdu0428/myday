@@ -252,6 +252,8 @@
 
 .task-row-heading h2 { min-width: 0; }
 .task-row h2 { font-size: 1rem; }
+.task-row h2 a { color: inherit; text-decoration: none; }
+.task-row h2 a:hover { text-decoration: underline; }
 .task-row-completed h2 { text-decoration: line-through; }
 .task-row time { color: #5d5867; font-size: .85rem; }
 .task-row-completed time { color: inherit; }
