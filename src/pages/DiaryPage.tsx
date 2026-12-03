@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { diaryDateKey, moods } from '../data/diaries'
-import { diaryWeatherOptions, fetchDiaryEntries, persistDiaryEntry, removeDiaryEntry, type DiaryEntry, type DiaryWeather } from '../data/diaryEntries'
+import { diaryWeatherOptions, fetchDiaryEntries, fetchDiaryEntry, persistDiaryEntry, removeDiaryEntry, type DiaryEntry, type DiaryWeather } from '../data/diaryEntries'
 import { sampleWeather, weatherIcons } from '../data/home'
 import './BrowsePages.css'
 import './DiaryPage.css'
@@ -30,8 +30,11 @@ export function DiaryPage() {
   const [weather, setWeather] = useState<DiaryWeather | ''>('')
   const [editingEntry, setEditingEntry] = useState<DiaryEntry | null>(null)
   const editingId = editingEntry?.id ?? null
-  const [query, setQuery] = useState({ date: today })
+  const [query, setQuery] = useState<{ date: string | null }>({ date: null })
   const [savedDiaries, setSavedDiaries] = useState<DiaryEntry[] | null | undefined>()
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [viewedEntry, setViewedEntry] = useState<DiaryEntry | null | undefined>()
+  const viewing = selectedId !== null
   const [pending, setPending] = useState<'save' | 'delete' | null>(null)
   const mutationLocked = useRef(false)
   const [storageError, setStorageError] = useState('')
@@ -42,23 +45,43 @@ export function DiaryPage() {
   const validEntryDate = isValidDate(entryDate)
   const weatherIcon = weatherIcons[sampleWeather.condition]
   const hasDiaryText = Boolean(emotion.trim() && gratitude.trim())
-  const headingDate = editingEntry ? (validEntryDate ? entryDate : editingEntry.date) : today
+  const headingDate = viewedEntry?.date ?? (editingEntry ? (validEntryDate ? entryDate : editingEntry.date) : today)
 
   useEffect(() => {
-    if (editingEntry) heading.current?.focus()
-  }, [editingEntry])
+    if (editingEntry || viewedEntry) heading.current?.focus()
+  }, [editingEntry, viewedEntry])
 
   useEffect(() => {
     const request = new AbortController()
     fetchDiaryEntries(query.date, request.signal).then(
-      (entries) => { if (!request.signal.aborted) setSavedDiaries(entries) },
+      (entries) => {
+        if (request.signal.aborted) return
+        setSavedDiaries(entries)
+        if (query.date && entries.length === 1) selectEntry(entries[0].id)
+      },
       () => { if (!request.signal.aborted) setSavedDiaries(null) },
     )
     return () => request.abort()
   }, [query])
 
-  function loadDate(date: string) {
-    setLookupDate(date)
+  useEffect(() => {
+    if (!selectedId) return
+    const request = new AbortController()
+    fetchDiaryEntry(selectedId, request.signal).then(
+      (entry) => { if (!request.signal.aborted) setViewedEntry(entry) },
+      () => { if (!request.signal.aborted) setViewedEntry(null) },
+    )
+    return () => request.abort()
+  }, [selectedId])
+
+  function selectEntry(id: string | null) {
+    setViewedEntry(undefined)
+    setSelectedId(id)
+  }
+
+  function loadDate(date: string | null) {
+    if (date) setLookupDate(date)
+    selectEntry(null)
     setSavedDiaries(undefined)
     setQuery({ date })
   }
@@ -83,7 +106,7 @@ export function DiaryPage() {
   }
 
   async function saveDiary() {
-    if (mutationLocked.current || !hasDiaryText) return
+    if (viewing || mutationLocked.current || !hasDiaryText) return
     if (!validEntryDate) {
       setShowEntryDateError(true)
       entryDateInput.current?.focus()
@@ -106,7 +129,7 @@ export function DiaryPage() {
       }, editingId)
       clearEditor()
       setShowDateError(false)
-      loadDate(entryDate)
+      loadDate(query.date === null ? null : entryDate)
       window.alert(editingId === null ? '일기를 저장했습니다.' : '수정한 일기를 저장했습니다.')
     } catch {
       setStorageError('일기를 저장할 수 없습니다. 입력한 내용은 그대로 유지됩니다.')
@@ -117,6 +140,7 @@ export function DiaryPage() {
   }
 
   function editDiary(entry: DiaryEntry) {
+    selectEntry(null)
     setEditingEntry(entry)
     setEntryDate(entry.date)
     setEmotion(entry.emotion_diary ?? '')
@@ -162,17 +186,22 @@ export function DiaryPage() {
           <div className="summary-title">
             <span className="icon-box diary"><Icon name="diary" /></span>
             <div>
-              <h1 ref={heading} tabIndex={-1}>{editingEntry ? '일기 수정' : '일기 작성'}</h1>
-              <time dateTime={headingDate}>{dateFormatter.format(new Date(headingDate))}</time>
+              <h1 ref={heading} tabIndex={-1}>{viewing ? '일기 보기' : editingEntry ? '일기 수정' : '일기 작성'}</h1>
+              {(!viewing || viewedEntry) && <time dateTime={headingDate}>{dateFormatter.format(new Date(headingDate))}</time>}
             </div>
           </div>
           <div className="diary-weather" aria-label="오늘의 날씨">
-            <span className="weather-icon" data-icon={weatherIcon}><Icon name={weatherIcon} /></span>
-            <span className="weather-condition">{sampleWeather.condition}</span>
-            <strong>{sampleWeather.temperature}°C</strong>
-            <select aria-label="일기에 기록할 날씨" value={weather} disabled={pending !== null}
+            {!viewing && (
+              <>
+                <span className="weather-icon" data-icon={weatherIcon}><Icon name={weatherIcon} /></span>
+                <span className="weather-condition">{sampleWeather.condition}</span>
+                <strong>{sampleWeather.temperature}°C</strong>
+              </>
+            )}
+            <select aria-label={viewing ? '기록한 날씨' : '일기에 기록할 날씨'}
+              value={viewing ? viewedEntry?.weather ?? '' : weather} disabled={viewing || pending !== null}
               onChange={(event) => setWeather(event.target.value as DiaryWeather | '')}>
-              <option value="">날씨 선택 안 함</option>
+              <option value="">{viewing ? '기록된 날씨 없음' : '날씨 선택 안 함'}</option>
               {diaryWeatherOptions.map((option) => <option key={option}>{option}</option>)}
             </select>
           </div>
@@ -185,13 +214,13 @@ export function DiaryPage() {
               min="0001-01-01"
               max="9999-12-31"
               required
-              disabled={pending !== null}
-              value={entryDate}
+              disabled={viewing || pending !== null}
+              value={viewing ? viewedEntry?.date ?? '' : entryDate}
               onChange={(event) => changeEntryDate(event.target.value)}
-              aria-invalid={showEntryDateError && !validEntryDate}
-              aria-describedby={showEntryDateError && !validEntryDate ? 'diary-entry-date-error' : undefined}
+              aria-invalid={!viewing && showEntryDateError && !validEntryDate}
+              aria-describedby={!viewing && showEntryDateError && !validEntryDate ? 'diary-entry-date-error' : undefined}
             />
-            {showEntryDateError && !validEntryDate && (
+            {!viewing && showEntryDateError && !validEntryDate && (
               <p id="diary-entry-date-error" role="alert">저장할 일기 날짜를 선택해 주세요.</p>
             )}
           </div>
@@ -229,6 +258,12 @@ export function DiaryPage() {
                 </button>
               </div>
               <button type="submit" className="more-button" disabled={pending !== null}>조회</button>
+              {query.date !== null && (
+                <button type="button" className="more-button" disabled={pending !== null} onClick={() => {
+                  setShowDateError(false)
+                  loadDate(null)
+                }}>전체 보기</button>
+              )}
             </div>
             {showDateError && !validDate && (
               <p id="diary-date-error" role="alert">실제 날짜를 YYYY-MM-DD 형식으로 입력해 주세요.</p>
@@ -236,15 +271,20 @@ export function DiaryPage() {
           </form>
         </div>
 
+        {viewing && viewedEntry === undefined && <p role="status">일기를 불러오는 중입니다.</p>}
+        {viewing && viewedEntry === null && <p role="alert">일기를 불러올 수 없습니다. 닫은 뒤 목록에서 다시 선택해 주세요.</p>}
         <div className="diary-editors">
           <label className="card diary-editor diary-editor-emotion">
             <span>감정 일기</span>
-            <textarea placeholder="오늘 어떤 감정을 느꼈나요?" value={emotion} required disabled={pending !== null}
+            <textarea placeholder={viewing ? undefined : '오늘 어떤 감정을 느꼈나요?'}
+              value={viewing ? viewedEntry?.emotion_diary ?? '' : emotion} readOnly={viewing} required disabled={pending !== null}
               onChange={(event) => setEmotion(event.target.value)} />
           </label>
           <label className="card diary-editor diary-editor-gratitude">
             <span>감사 일기</span>
-            <textarea placeholder="오늘 감사했던 일을 적어 보세요." value={gratitude} required disabled={pending !== null} onChange={(event) => setGratitude(event.target.value)} />
+            <textarea placeholder={viewing ? undefined : '오늘 감사했던 일을 적어 보세요.'}
+              value={viewing ? viewedEntry?.gratitude_diary ?? '' : gratitude} readOnly={viewing} required
+              disabled={pending !== null} onChange={(event) => setGratitude(event.target.value)} />
           </label>
         </div>
 
@@ -265,12 +305,13 @@ export function DiaryPage() {
         </div>
 
         <div className="diary-actions">
-          <button type="button" className="more-button diary-delete" disabled={editingId === null || pending !== null}
+          <button type="button" className="more-button diary-delete" disabled={viewing || editingId === null || pending !== null}
             onClick={() => { if (editingId) void deleteDiary(editingId) }}>삭제</button>
           <div className="diary-actions-right">
-            <button type="button" className="more-button diary-cancel" disabled={editingId === null || pending !== null} onClick={clearEditor}>취소</button>
+            <button type="button" className="more-button diary-cancel" disabled={(!viewing && editingId === null) || pending !== null}
+              onClick={() => viewing ? selectEntry(null) : clearEditor()}>{viewing ? '닫기' : '취소'}</button>
             <button type="button" className="more-button diary-draft" disabled>임시저장</button>
-            <button type="button" className="more-button diary-save" disabled={!hasDiaryText || pending !== null} onClick={saveDiary}>
+            <button type="button" className="more-button diary-save" disabled={viewing || !hasDiaryText || pending !== null} onClick={saveDiary}>
               {pending === 'save' ? '저장 중…' : editingId === null ? '저장' : '수정 저장'}
             </button>
           </div>
@@ -284,13 +325,17 @@ export function DiaryPage() {
           ) : savedDiaries === null ? (
             <p>저장된 일기를 불러올 수 없습니다.</p>
           ) : savedDiaries.length === 0 ? (
-            <p>선택한 날짜에 저장된 일기가 없습니다.</p>
+            <p>{query.date === null ? '저장된 일기가 없습니다.' : '선택한 날짜에 저장된 일기가 없습니다.'}</p>
           ) : (
             <ul>
               {savedDiaries.map((entry) => (
                 <li key={entry.id} className="diary-archive-entry">
                   <details>
-                    <summary>
+                    <summary onClick={() => {
+                      if (pending !== null) return
+                      if (selectedId === entry.id) heading.current?.focus()
+                      else selectEntry(entry.id)
+                    }}>
                       <time dateTime={entry.date}>{dateFormatter.format(new Date(entry.date))}</time>
                       <span className="diary-archive-preview">{entry.emotion_diary || entry.gratitude_diary}</span>
                     </summary>

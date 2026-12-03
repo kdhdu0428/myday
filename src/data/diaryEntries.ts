@@ -19,13 +19,14 @@ function diaryTable() {
   return supabase.from('diaries')
 }
 
-export async function fetchDiaryEntries(date: string, signal: AbortSignal): Promise<DiaryEntry[]> {
+export async function fetchDiaryEntries(date: string | null, signal: AbortSignal): Promise<DiaryEntry[]> {
   const entries: DiaryEntry[] = []
   const pageSize = 100
   let lastId: string | undefined
 
   while (!signal.aborted) {
-    const query = diaryTable().select(columns).eq('date', date).order('id').limit(pageSize).abortSignal(signal)
+    const query = diaryTable().select(columns).order('id').limit(pageSize).abortSignal(signal)
+    if (date) query.eq('date', date)
     const { data, error } = await (lastId ? query.gt('id', lastId) : query)
     if (error) throw error
     entries.push(...data)
@@ -33,7 +34,13 @@ export async function fetchDiaryEntries(date: string, signal: AbortSignal): Prom
     lastId = data[data.length - 1].id
   }
 
-  return entries
+  return entries.sort((first, second) => second.date.localeCompare(first.date))
+}
+
+export async function fetchDiaryEntry(id: string, signal: AbortSignal): Promise<DiaryEntry | null> {
+  const { data, error } = await diaryTable().select(columns).eq('id', id).abortSignal(signal).maybeSingle()
+  if (error) throw error
+  return data
 }
 
 export async function persistDiaryEntry(input: DiaryInput, id: string | null) {
