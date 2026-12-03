@@ -1,6 +1,6 @@
 .diary-page-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: start;
   gap: .85rem 1.25rem;
 }
@@ -18,6 +18,7 @@
   align-items: center;
   gap: .55rem;
   justify-self: end;
+  grid-column: 3;
 }
 
 .diary-weather .weather-icon { width: 2.5rem; height: 2.5rem; }
@@ -26,7 +27,8 @@
 .diary-lookup {
   display: grid;
   gap: .4rem;
-  grid-column: 2;
+  grid-column: 3;
+  justify-self: end;
   font-size: .9rem;
   font-weight: 650;
 }
@@ -93,7 +95,7 @@
 
 .diary-entry-date {
   display: grid;
-  grid-column: 1 / -1;
+  grid-column: 2;
   justify-items: start;
   gap: .4rem;
   font-size: .9rem;
@@ -251,13 +253,16 @@
 .diary-archive details p { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 42rem) {
-  .diary-lookup { grid-column: 1 / -1; }
+  .diary-page-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .diary-weather { grid-column: 2; }
+  .diary-entry-date { grid-column: 1 / -1; justify-self: center; }
+  .diary-lookup { grid-column: 1 / -1; justify-self: start; }
   .diary-editors { grid-template-columns: minmax(0, 1fr); }
   .diary-editor textarea { min-height: 10rem; }
 }
 
 @media (max-width: 24rem) {
   .diary-page-header { grid-template-columns: minmax(0, 1fr); }
-  .diary-weather { justify-self: start; }
+  .diary-weather { grid-column: 1; justify-self: start; }
   .diary-archive-entry { grid-template-columns: minmax(0, 1fr); }
 }

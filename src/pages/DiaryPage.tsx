@@ -149,6 +149,24 @@ export function DiaryPage() {
             <span className="weather-condition">{sampleWeather.condition}</span>
             <strong>{sampleWeather.temperature}°C</strong>
           </div>
+          <div className="diary-entry-date">
+            <label htmlFor="diary-entry-date">일기 날짜</label>
+            <input
+              id="diary-entry-date"
+              ref={entryDateInput}
+              type="date"
+              min="0001-01-01"
+              max="9999-12-31"
+              required
+              value={entryDate}
+              onChange={(event) => changeEntryDate(event.target.value)}
+              aria-invalid={showEntryDateError && !validEntryDate}
+              aria-describedby={showEntryDateError && !validEntryDate ? 'diary-entry-date-error' : undefined}
+            />
+            {showEntryDateError && !validEntryDate && (
+              <p id="diary-entry-date-error" role="alert">저장할 일기 날짜를 선택해 주세요.</p>
+            )}
+          </div>
           <form className="diary-lookup" onSubmit={validateLookup} noValidate>
             <label htmlFor="diary-lookup-date">일기 조회</label>
             <div className="diary-lookup-controls">
@@ -191,24 +209,6 @@ export function DiaryPage() {
         </div>
 
         <div className="diary-editors">
-          <div className="diary-entry-date">
-            <label htmlFor="diary-entry-date">일기 날짜</label>
-            <input
-              id="diary-entry-date"
-              ref={entryDateInput}
-              type="date"
-              min="0001-01-01"
-              max="9999-12-31"
-              required
-              value={entryDate}
-              onChange={(event) => changeEntryDate(event.target.value)}
-              aria-invalid={showEntryDateError && !validEntryDate}
-              aria-describedby={showEntryDateError && !validEntryDate ? 'diary-entry-date-error' : undefined}
-            />
-            {showEntryDateError && !validEntryDate && (
-              <p id="diary-entry-date-error" role="alert">저장할 일기 날짜를 선택해 주세요.</p>
-            )}
-          </div>
           <label className="card diary-editor diary-editor-emotion">
             <span>감정 일기</span>
             <textarea placeholder="오늘 어떤 감정을 느꼈나요?" value={emotion}
