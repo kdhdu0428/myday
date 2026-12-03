@@ -2,10 +2,14 @@ import { useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { sampleDate, type TaskCategory } from '../data/home'
+import { getTaskPeriods, getTaskWeek, isDueInPeriod, taskListHref } from '../data/taskPeriods'
 import {
   deleteTask, deleteTaskNotes, getDeletedTasks, getTaskList, getTaskNotes, restoreTask, saveTaskNotes,
 } from '../data/taskList'
-import { deleteStoredTodo, toggleTodoCompletion, useTodoMutation, useTodos } from '../data/todos'
+import {
+  deleteStoredTodo, restoreStoredTodo, sortTodosByDueDate, toggleTodoCompletion,
+  useDeletedTodos, useTodoMutation, useTodos,
+} from '../data/todos'
 import { TaskRegistrationForm } from './TaskRegistrationPage'
 import './TaskListPage.css'
 import './TaskRegistrationPage.css'
@@ -30,16 +34,6 @@ const periodDates = {
   weekly: [offsetSampleDate(weekStartOffset), offsetSampleDate(weekStartOffset + 6)],
 } as const
 
-function getDatePeriod(period: (typeof taskPeriods)[number]['id']) {
-  const now = new Date()
-  const date = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
-  const startOffset = period === 'weekly' ? -date.getUTCDay() : Number(period === 'tomorrow')
-  date.setUTCDate(date.getUTCDate() + startOffset)
-  const start = date.toISOString().slice(0, 10)
-  if (period === 'weekly') date.setUTCDate(date.getUTCDate() + 6)
-  return [start, date.toISOString().slice(0, 10)]
-}
-
 const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
   year: 'numeric',
   month: 'long',
@@ -47,13 +41,16 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'UTC',
 })
 
-export function TaskListPage({ category }: { category: TaskCategory | undefined }) {
+export function TaskListPage({ category, selectedDate }: {
+  category: TaskCategory | undefined
+  selectedDate: string | null
+}) {
   const categoryId = category?.id
   const datePeriod = categoryId === 'today' || categoryId === 'tomorrow' || categoryId === 'weekly'
     ? categoryId
     : undefined
   const usesSupabase = !categoryId || Boolean(datePeriod)
-  const todoQuery = useTodos(usesSupabase)
+  const todoQuery = useTodos(usesSupabase, { live: true })
   const { isPending, run } = useTodoMutation()
   const registrationDialog = useRef<HTMLDialogElement>(null)
   const [selectedStatus, setSelectedStatus] = useState<(typeof statuses)[number]>('전체')
@@ -63,13 +60,26 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
   const [remainingTasks, setRemainingTasks] = useState(() => usesSupabase ? [] : getTaskList(categoryId))
   const [deletedTasks, setDeletedTasks] = useState(() => usesSupabase ? [] : getDeletedTasks(categoryId))
   const [showDeletedTasks, setShowDeletedTasks] = useState(false)
+  const [restoreFeedback, setRestoreFeedback] = useState<{ message: string; isError: boolean } | null>(null)
+  const deletedTodoQuery = useDeletedTodos(usesSupabase && showDeletedTasks)
   const [savedNotes, setSavedNotes] = useState(getTaskNotes)
   const [notes, setNotes] = useState(savedNotes)
   const isPriority = category?.id === 'priority'
-  const period = datePeriod ? getDatePeriod(datePeriod) : isPriority ? periodDates[priorityPeriod] : undefined
+  const [personalPeriods] = useState(() => getTaskPeriods(new Date()))
+  const weekAnchor = datePeriod === 'today' || datePeriod === 'tomorrow'
+    ? personalPeriods[datePeriod][0]
+    : selectedDate
+  const period = datePeriod === 'weekly' ? getTaskWeek(weekAnchor, personalPeriods.today[0])
+    : datePeriod ? personalPeriods[datePeriod]
+    : isPriority ? periodDates[priorityPeriod] : undefined
   const isInSelectedPeriod = ({ date }: { date: string | null }) =>
-    !period || (date !== null && date >= period[0] && date <= period[1])
-  const visibleDeletedTasks = deletedTasks.filter(isInSelectedPeriod)
+    !period || isDueInPeriod(date, period)
+  const storedDeletedTasks = deletedTodoQuery.status === 'ready'
+    ? deletedTodoQuery.data.map(todo => ({ id: todo.id, title: todo.title, date: todo.due_date }))
+    : []
+  const visibleDeletedTasks = (usesSupabase ? storedDeletedTasks : deletedTasks).filter(isInSelectedPeriod)
+  const isDeletedLoading = usesSupabase && showDeletedTasks && deletedTodoQuery.status === 'loading'
+  const deletedLoadError = usesSupabase && deletedTodoQuery.status === 'error' ? deletedTodoQuery.message : null
   const localTasks = remainingTasks.map((task) => ({
     ...task,
     completed: completionById[task.id] ?? task.completed,
@@ -129,6 +139,21 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
   }
 
   function recoverTask(id: string) {
+    if (usesSupabase) {
+      if (isPending) return
+      setRestoreFeedback(null)
+      void run(async () => {
+        const restored = await restoreStoredTodo(id)
+        deletedTodoQuery.updateData(rows => rows.filter(row => row.id !== id))
+        todoQuery.updateData(
+          rows => sortTodosByDueDate([...rows.filter(row => row.id !== id), restored]),
+          [restored],
+        )
+        setRestoreFeedback({ message: '할 일을 복원했습니다.', isError: false })
+      }, message => setRestoreFeedback({ message, isError: true }))
+      return
+    }
+
     restoreTask(id)
     refreshTaskLists()
   }
@@ -187,9 +212,11 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
           ) : (
             <nav className="task-category-nav" aria-label="할 일 목록 기간">
               {taskPeriods.map(({ id, label }) => (
-                <a key={id} href={`?view=tasks&category=${id}`} className="more-button"
-                  aria-current={category?.id === id ? 'page' : undefined}>
-                  {label}
+                <a key={id}
+                  href={`${taskListHref}&category=${id}${id === 'weekly' && weekAnchor ? `&date=${encodeURIComponent(weekAnchor)}` : ''}`}
+                  className="more-button"
+                  aria-current={datePeriod === id ? 'page' : undefined}>
+                  {id === 'today' ? '오늘' : label}
                 </a>
               ))}
             </nav>
@@ -216,30 +243,38 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
               ))}
             </div>
             <button type="button" className="task-restore-toggle"
-              disabled={usesSupabase}
               aria-expanded={showDeletedTasks} aria-controls="deleted-task-list"
-              onClick={() => setShowDeletedTasks((visible) => !visible)}>
+              onClick={() => {
+                setRestoreFeedback(null)
+                setShowDeletedTasks(visible => !visible)
+              }}>
               삭제 항목 복원
             </button>
             <button type="button" className="task-delete-toggle"
               onClick={() => setHideDeleteButtons((hidden) => !hidden)}>
-              {hideDeleteButtons ? '삭제버튼' : '삭제 버튼 숨기기'}
+              {hideDeleteButtons ? '삭제' : '버튼 숨기기'}
             </button>
           </div>
 
-          <div id="deleted-task-list" className="task-deleted-panel" hidden={!showDeletedTasks}>
+          <div id="deleted-task-list" className="task-deleted-panel" hidden={!showDeletedTasks} aria-busy={isDeletedLoading}>
             <h2>삭제한 할 일</h2>
-            {visibleDeletedTasks.length === 0 ? (
-              <p>복원할 할 일이 없어요.</p>
+            {restoreFeedback && <p role={restoreFeedback.isError ? 'alert' : 'status'}>{restoreFeedback.message}</p>}
+            {isDeletedLoading ? (
+              <p role="status">삭제한 할 일을 불러오는 중이에요.</p>
+            ) : deletedLoadError ? (
+              <p role="alert">{deletedLoadError}</p>
+            ) : visibleDeletedTasks.length === 0 ? (
+              <p role="status">복원할 할 일이 없어요.</p>
             ) : (
               <ul className="task-list">
                 {visibleDeletedTasks.map(({ id, title, date }) => (
                   <li className="task-deleted-row" key={id}>
                     <div>
                       <h3>{title}</h3>
-                      <time dateTime={date}>{dateFormatter.format(new Date(date))}</time>
+                      {date ? <time dateTime={date}>{dateFormatter.format(new Date(date))}</time> : <small>날짜 미지정</small>}
                     </div>
                     <button type="button" className="more-button" aria-label={title + ' 복원'}
+                      disabled={isPending}
                       onClick={() => recoverTask(id)}>
                       복원
                     </button>
@@ -254,7 +289,8 @@ export function TaskListPage({ category }: { category: TaskCategory | undefined 
               <span className="icon-box tasks"><Icon name="tasks" /></span>
               {loadError ? <p role="alert">{loadError}</p> : (
                 <p role="status">{isLoading ? '할 일을 불러오는 중이에요.' :
-                  tasks.length === 0 ? '등록된 할 일이 없어요.' : `${selectedStatus} 항목이 없어요.`}</p>
+                  tasks.length === 0 ? (datePeriod ? '선택한 기간에 할 일이 없어요.' : '등록된 할 일이 없어요.') :
+                  `${selectedStatus} 항목이 없어요.`}</p>
               )}
             </div>
           ) : (

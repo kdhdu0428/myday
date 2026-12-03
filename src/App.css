@@ -213,3 +213,5 @@ progress::-moz-progress-bar { background: #4d9771; border-radius: 1rem; }
 @media (max-width: 28rem) {
   .menu-item { flex-direction: column; }
 }
+.task-summary-link { color: inherit; text-decoration: none; }
+.task-summary-link:hover { text-decoration: underline; }

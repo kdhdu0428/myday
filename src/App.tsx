@@ -4,6 +4,7 @@ import { Icon } from './components/Icon'
 import { DiaryCard, TasksCard } from './components/SummaryCards'
 import { TaskCategoryCards } from './components/TaskCategoryCards'
 import { diaryEntries, sampleWeather, weatherIcons } from './data/home'
+import { getTaskPeriods, isDueInPeriod } from './data/taskPeriods'
 import { useTodos } from './data/todos'
 import './App.css'
 
@@ -16,21 +17,12 @@ function App() {
   const weatherIcon = weatherIcons[sampleWeather.condition]
   const query = useTodos(true)
   const todos = query.status === 'ready' ? query.data : null
-  const [now] = useState(() => new Date())
-  const localDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
-  const dateAtOffset = (days: number) => {
-    const date = new Date(localDate)
-    date.setUTCDate(date.getUTCDate() + days)
-    return date.toISOString().slice(0, 10)
-  }
-  const today = dateAtOffset(0)
-  const tomorrow = dateAtOffset(1)
-  const weekStart = dateAtOffset(-localDate.getUTCDay())
-  const weekEnd = dateAtOffset(6 - localDate.getUTCDay())
+  const [periods] = useState(() => getTaskPeriods(new Date()))
+  const [today] = periods.today
   const counts = todos ? {
-    today: todos.filter(todo => todo.due_date === today).length,
-    tomorrow: todos.filter(todo => todo.due_date === tomorrow).length,
-    weekly: todos.filter(todo => todo.due_date && todo.due_date >= weekStart && todo.due_date <= weekEnd).length,
+    today: todos.filter(todo => isDueInPeriod(todo.due_date, periods.today)).length,
+    tomorrow: todos.filter(todo => isDueInPeriod(todo.due_date, periods.tomorrow)).length,
+    weekly: todos.filter(todo => isDueInPeriod(todo.due_date, periods.weekly)).length,
   } : {}
 
   return (
@@ -42,7 +34,7 @@ function App() {
             <span className="icon-box pink"><Icon name="calendar" /></span>
             <div className="day-heading">
               <h1 id="day-title">오늘의 하루</h1>
-              <time dateTime={today}>{dateFormatter.format(localDate)}</time>
+              <time dateTime={today}>{dateFormatter.format(new Date(today))}</time>
             </div>
           </section>
           <section className="card weather-card" aria-labelledby="weather-title">

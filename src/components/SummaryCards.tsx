@@ -1,4 +1,5 @@
 import type { DiaryEntry } from '../data/home'
+import { taskListHref } from '../data/taskPeriods'
 import { Icon } from './Icon'
 
 const diaryDateFormatter = new Intl.DateTimeFormat('ko-KR', {
@@ -8,14 +9,17 @@ const diaryDateFormatter = new Intl.DateTimeFormat('ko-KR', {
 
 function SummaryHeader({ section }: { section: 'tasks' | 'diary' }) {
   const title = section === 'tasks' ? '할 일 요약' : '최근 일기'
+  const href = section === 'tasks' ? taskListHref : '?view=diary'
 
   return (
     <div className="summary-header">
       <div className="summary-title">
         <span className={`icon-box ${section}`}><Icon name={section} /></span>
-        <h2 id={`${section}-title`}>{title}</h2>
+        <h2 id={`${section}-title`}>
+          {section === 'tasks' ? <a className="task-summary-link" href={href}>{title}</a> : title}
+        </h2>
       </div>
-      <a href={`?view=${section}`} className={`more-button more-button-${section}`} aria-label={`${title} 더보기`}>
+      <a href={href} className={`more-button more-button-${section}`} aria-label={`${title} 더보기`}>
         더보기
       </a>
     </div>

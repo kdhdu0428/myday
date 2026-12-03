@@ -1,4 +1,5 @@
 import { Icon } from './Icon'
+import { taskListHref } from '../data/taskPeriods'
 
 const menus = [
   { label: '홈', view: 'home', icon: 'home' },
@@ -22,7 +23,7 @@ export function Header({ activeMenu = 'home' }: { activeMenu?: Menu } = {}) {
           <ul className="menu">
             {menus.map(({ label, view, icon }) => (
               <li key={view}>
-                <a href={view === 'home' ? './' : `?view=${view}`} className="menu-item"
+                <a href={view === 'tasks' ? taskListHref : view === 'home' ? './' : `?view=${view}`} className="menu-item"
                   aria-current={view === activeMenu ? 'page' : undefined}>
                   <Icon name={icon} />
                   {view === 'share' ? <span className="share-menu-label">{label}</span> : label}

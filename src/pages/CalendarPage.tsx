@@ -5,15 +5,15 @@ import {
   calendarToday, monthDate, personalEntries, personalTypes, sharedCalendars, sharedTypes,
   type CalendarEntry,
 } from '../data/calendar'
-import { useTodos } from '../data/todos'
+import { saveTodoDetails, sortTodosByDueDate, useTodoMutation, useTodos } from '../data/todos'
 import './BrowsePages.css'
 import './CalendarPage.css'
 
 const weekdays = ['일', '월', '화', '수', '목', '금', '토']
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long' })
 type EntryTypes = Record<string, { label: string; tone: string }>
-type ScheduleDraft = { id?: string; title: string; type: string; start: string; end: string }
-type CalendarRecord = CalendarEntry & { completed?: boolean }
+type ScheduleDraft = { id?: string; title: string; type: string; start: string; end: string; description?: string }
+type CalendarRecord = CalendarEntry & { completed?: boolean; description?: string | null }
 
 function inputDate(value: number) {
   const date = new Date(value)
@@ -57,7 +57,7 @@ function RecordList({ entries, types, activeId, onSelect }: {
   entries: CalendarRecord[]
   types: EntryTypes
   activeId: string | null
-  onSelect: (entry: CalendarEntry) => void
+  onSelect: (entry: CalendarRecord) => void
 }) {
   if (!entries.length) return <p className="empty-message">선택한 날짜에 기록이 없습니다.</p>
 
@@ -71,6 +71,7 @@ function RecordList({ entries, types, activeId, onSelect }: {
             {entry.completed !== undefined && (entry.completed ? ' · 완료' : ' · 미완료')}
           </span>
           <strong>{entry.title}</strong>
+          {entry.description?.trim() && <small>{entry.description}</small>}
           <small>{dateLabel(entry.start, entry.end)}</small>
         </button>
       </li>
@@ -125,7 +126,8 @@ function SharedWeek({ days, entries, renderDay, onEvent, onMore }: {
 
 export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const [isShared, setIsShared] = useState(shared)
-  const todoQuery = useTodos(!isShared)
+  const todoQuery = useTodos(!isShared, { live: true })
+  const { isPending: isSavingTodo, run: runTodoMutation } = useTodoMutation()
   const [month, setMonth] = useState(calendarToday)
   const [selected, setSelected] = useState(+calendarToday)
   const [rangeMode, setRangeMode] = useState(false)
@@ -141,6 +143,8 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const [drafts, setDrafts] = useState<Record<string, ScheduleDraft>>({})
   const [feedback, setFeedback] = useState('')
   const [editorError, setEditorError] = useState('')
+  const [confirmationError, setConfirmationError] = useState('')
+  const saveConfirmation = useRef<HTMLDialogElement>(null)
   const nextEntryId = useRef(0)
   const calendarKey = isShared ? calendarIndex + 1 : 0
   const todos: CalendarRecord[] = !isShared && todoQuery.status === 'ready'
@@ -155,6 +159,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
         start: day,
         end: day,
         completed: todo.is_completed,
+        description: todo.description,
       }]
     })
     : []
@@ -164,12 +169,13 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const end = Math.max(selected, rangeEnd ?? selected)
   const weeks = getWeeks(month)
   const selectedEntries = isShared ? [] : entries.filter(entry => overlaps(entry, start, end))
+  const isEditingTodo = !isShared && editor?.type === 'task'
 
   function draftKey(id?: string) {
     return `${calendarKey}:${id ?? 'new'}`
   }
 
-  function openEditor(entry?: CalendarEntry) {
+  function openEditor(entry?: CalendarRecord) {
     const selectedDay = isShared ? sharedDay : start
     const monthStart = +monthDate(month, 1)
     const nextMonthStart = +new Date(month.getFullYear(), month.getMonth() + 1, 1)
@@ -181,14 +187,15 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
       type: entry?.type ?? (isShared ? 'project' : 'event'),
       start: inputDate(entry?.start ?? defaultStart),
       end: inputDate(entry?.end ?? (!isShared && inMonth ? end : defaultStart)),
+      description: entry?.description ?? '',
     })
     setActiveId(entry?.id ?? null)
     setEditorError('')
     setFeedback('')
   }
 
-  function selectRecord(entry: CalendarEntry) {
-    if (isShared || entry.type === 'event') openEditor(entry)
+  function selectRecord(entry: CalendarRecord) {
+    if (isShared || entry.type === 'event' || entry.type === 'task') openEditor(entry)
     else setActiveId(entry.id)
   }
 
@@ -198,8 +205,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
     setFeedback(message)
   }
 
-  function updateEntries(update: (list: CalendarEntry[]) => CalendarEntry[], id?: string) {
-    setCalendarEntries(previous => previous.map((list, index) => index === calendarKey ? update(list) : list))
+  function clearDraft(id?: string) {
     setDrafts(previous => {
       const next = { ...previous }
       delete next[draftKey(id)]
@@ -207,9 +213,24 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
     })
   }
 
+  function updateEntries(update: (list: CalendarEntry[]) => CalendarEntry[], id?: string) {
+    setCalendarEntries(previous => previous.map((list, index) => index === calendarKey ? update(list) : list))
+    clearDraft(id)
+  }
+
   function saveSchedule() {
     if (!editor) return
     const title = editor.title.trim()
+    if (isEditingTodo) {
+      if (!title) {
+        setEditorError('일정 제목을 입력해 주세요.')
+        return
+      }
+      setEditorError('')
+      setConfirmationError('')
+      saveConfirmation.current?.showModal()
+      return
+    }
     const startDate = +new Date(`${editor.start}T00:00:00`)
     const endDate = +new Date(`${editor.end}T00:00:00`)
     if (!title || !Number.isFinite(startDate) || !Number.isFinite(endDate) || startDate > endDate) {
@@ -229,8 +250,35 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
     closeEditor('일정을 저장했습니다.')
   }
 
+  function confirmTodoSave() {
+    if (!isEditingTodo || !editor?.id || isSavingTodo) return
+    const id = editor.id
+    const fields = new FormData()
+    fields.set('title', editor.title)
+    fields.set('date', editor.start)
+    fields.set('description', editor.description ?? '')
+    setConfirmationError('')
+
+    void runTodoMutation(async () => {
+      const saved = await saveTodoDetails(id, fields)
+      todoQuery.updateData(rows => sortTodosByDueDate([...rows.filter(row => row.id !== id), saved]), [saved])
+
+      if (saved.due_date) {
+        const day = new Date(`${saved.due_date}T00:00:00`)
+        setMonth(day)
+        setSelected(+day)
+        setRangeEnd(null)
+        setChoosingEnd(false)
+      }
+      setActiveId(saved.due_date ? saved.id : null)
+      clearDraft(id)
+      saveConfirmation.current?.close()
+      closeEditor('일정을 저장했습니다.')
+    }, setConfirmationError)
+  }
+
   function deleteSchedule() {
-    if (!editor?.id) return
+    if (!editor?.id || isEditingTodo) return
     updateEntries(list => list.filter(entry => entry.id !== editor.id), editor.id)
     setActiveId(null)
     closeEditor('일정을 삭제했습니다.')
@@ -433,7 +481,18 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
               {Object.entries(sharedTypes).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>}
-          <div className="calendar-editor-dates">
+          {isEditingTodo ? (
+            <>
+              <label>수행 날짜
+                <input type="date" value={editor.start}
+                  onChange={event => setEditor({ ...editor, start: event.target.value })} />
+              </label>
+              <label>상세 내용
+                <textarea rows={4} value={editor.description ?? ''}
+                  onChange={event => setEditor({ ...editor, description: event.target.value })} />
+              </label>
+            </>
+          ) : <div className="calendar-editor-dates">
             <label>시작일
               <input type="date" required value={editor.start} onChange={event => {
                 const value = event.target.value
@@ -444,17 +503,29 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
               <input type="date" required min={editor.start} value={editor.end}
                 onChange={event => setEditor({ ...editor, end: event.target.value })} />
             </label>
-          </div>
+          </div>}
           {editorError && <p role="alert">{editorError}</p>}
         </section>}
         <div className="calendar-footer" role="group" aria-label="일정 관리">
-          <button type="button" className="calendar-button calendar-delete" disabled={!editor?.id} onClick={deleteSchedule}>삭제</button>
+          <button type="button" className="calendar-button calendar-delete" disabled={!editor?.id || isEditingTodo} onClick={deleteSchedule}>삭제</button>
           <button type="button" className="calendar-button" disabled={!editor} onClick={() => closeEditor('편집을 취소했습니다.')}>취소</button>
           <button type="button" className="calendar-button" disabled={!editor} onClick={saveDraft}>임시저장</button>
           <button type="submit" className="calendar-button calendar-primary" disabled={!editor}>저장</button>
         </div>
         <p className="calendar-feedback" role="status">{feedback}</p>
       </form>
+      {!isShared && <dialog ref={saveConfirmation} className="card calendar-card calendar-save-dialog"
+        aria-labelledby="calendar-save-confirmation-title" aria-busy={isSavingTodo}
+        onCancel={event => { if (isSavingTodo) event.preventDefault() }}>
+        <h2 id="calendar-save-confirmation-title">저장하시겠습니까?</h2>
+        {confirmationError && <p role="alert">{confirmationError}</p>}
+        <div className="calendar-footer">
+          <button type="button" className="calendar-button" autoFocus disabled={isSavingTodo}
+            onClick={() => saveConfirmation.current?.close()}>취소</button>
+          <button type="button" className="calendar-button calendar-primary" disabled={isSavingTodo}
+            onClick={confirmTodoSave}>확인</button>
+        </div>
+      </dialog>}
     </main>
   </>
 }

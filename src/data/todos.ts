@@ -18,18 +18,36 @@ type LoadState<T> =
 const listColumns = 'id,title,due_date,description,is_completed'
 const detailColumns = `${listColumns},completed_at` as const
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
+const todosChangedEvent = 'my-day:todos-changed'
+const syncIntervalMs = 15_000
+
+export function notifyTodosChanged() {
+  window.dispatchEvent(new Event(todosChangedEvent))
+  try {
+    // A storage event reaches other tabs without sending any todo data.
+    window.localStorage.setItem(todosChangedEvent, `${Date.now()}-${Math.random()}`)
+  } catch {
+    // Tabs can still reconcile on focus and through periodic reads.
+  }
+}
 
 function readTodos() {
   if (!supabase) throw new Error('Supabase 연결 설정을 확인해 주세요.')
   return supabase.from('todos')
 }
 
-async function fetchTodos(signal: AbortSignal): Promise<TodoListRow[]> {
+export function sortTodosByDueDate(rows: TodoListRow[]) {
+  return rows.sort((a, b) => (b.due_date ?? '').localeCompare(a.due_date ?? ''))
+}
+
+async function fetchTodos(signal: AbortSignal, deleted = false): Promise<TodoListRow[]> {
   const rows: TodoListRow[] = []
   let lastId: string | undefined
 
   while (!signal.aborted) {
     const query = readTodos().select(listColumns).order('id').limit(500).abortSignal(signal)
+    if (deleted) query.not('deleted_at', 'is', null)
+    else query.is('deleted_at', null)
     const { data, error } = await (lastId ? query.gt('id', lastId) : query)
     if (error) throw error
     if (data.length === 0) break
@@ -38,8 +56,11 @@ async function fetchTodos(signal: AbortSignal): Promise<TodoListRow[]> {
     lastId = data[data.length - 1].id
   }
 
-  return rows.sort((a, b) => (b.due_date ?? '').localeCompare(a.due_date ?? ''))
+  return sortTodosByDueDate(rows)
 }
+
+const fetchActiveTodos = (signal: AbortSignal) => fetchTodos(signal)
+const fetchDeletedTodos = (signal: AbortSignal) => fetchTodos(signal, true)
 
 async function fetchTodo(signal: AbortSignal, id: string): Promise<Todo | null> {
   if (!uuidPattern.test(id)) return null
@@ -47,6 +68,7 @@ async function fetchTodo(signal: AbortSignal, id: string): Promise<Todo | null> 
   const { data, error } = await readTodos()
     .select(detailColumns)
     .eq('id', id)
+    .is('deleted_at', null)
     .abortSignal(signal)
     .maybeSingle()
 
@@ -55,12 +77,13 @@ async function fetchTodo(signal: AbortSignal, id: string): Promise<Todo | null> 
 }
 
 async function updateTodo(id: string, values: Partial<Omit<Todo, 'id'>>, previousCompleted?: boolean) {
-  const query = readTodos().update(values).eq('id', id)
+  const query = readTodos().update(values).eq('id', id).is('deleted_at', null)
   if (previousCompleted !== undefined) query.eq('is_completed', previousCompleted)
 
   const { data, error } = await query.select(detailColumns).maybeSingle()
   if (error) throw error
   if (!data) throw new Error('할 일이 변경되었거나 수정할 권한이 없어요. 화면을 새로고침해 주세요.')
+  notifyTodosChanged()
   return data
 }
 
@@ -83,16 +106,35 @@ export function toggleTodoCompletion(id: string, completed: boolean) {
 }
 
 export async function deleteStoredTodo(id: string) {
-  const { data, error } = await readTodos().delete().eq('id', id).select('id').maybeSingle()
+  const { data, error } = await readTodos()
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', id)
+    .is('deleted_at', null)
+    .select('id')
+    .maybeSingle()
   if (error) throw error
   if (!data) throw new Error('할 일이 이미 삭제되었거나 삭제할 권한이 없어요.')
+  notifyTodosChanged()
+}
+
+export async function restoreStoredTodo(id: string): Promise<TodoListRow> {
+  const { data, error } = await readTodos()
+    .update({ deleted_at: null })
+    .eq('id', id)
+    .not('deleted_at', 'is', null)
+    .select(listColumns)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new Error('할 일이 이미 복원되었거나 복원할 권한이 없어요.')
+  notifyTodosChanged()
+  return data
 }
 
 export function useTodoMutation() {
   const pending = useRef(false)
   const [isPending, setIsPending] = useState(false)
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, showError: (message: string) => void = message => window.alert(message)) {
     if (pending.current) return
     pending.current = true
     setIsPending(true)
@@ -102,7 +144,7 @@ export function useTodoMutation() {
     } catch (error) {
       const denied = typeof error === 'object' && error !== null &&
         'code' in error && error.code === '42501'
-      window.alert(denied
+      showError(denied
         ? '이 할 일을 변경할 권한이 없어요.'
         : error instanceof Error ? error.message : '작업을 완료하지 못했어요. 다시 시도해 주세요.')
     } finally {
@@ -118,14 +160,17 @@ function useTodoQuery<T>(
   fetchData: (signal: AbortSignal, id: string) => Promise<T>,
   id = '',
   enabled = true,
+  live = false,
 ) {
   const [state, setState] = useState<LoadState<T>>({ status: 'loading' })
   const [revision, setRevision] = useState(0)
+  const isFetching = useRef(false)
 
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
     const { signal } = controller
+    isFetching.current = true
 
     fetchData(signal, id).then(
       (data) => {
@@ -140,9 +185,14 @@ function useTodoQuery<T>(
           : '할 일을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'
         setState({ status: 'error', message })
       },
-    )
+    ).finally(() => {
+      if (!signal.aborted) isFetching.current = false
+    })
 
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      isFetching.current = false
+    }
   }, [enabled, fetchData, id, revision])
 
   useEffect(() => {
@@ -154,17 +204,57 @@ function useTodoQuery<T>(
     return () => window.removeEventListener('pageshow', refreshRestoredPage)
   }, [enabled])
 
-  function updateData(update: (data: T) => T) {
-    setState(current => current.status === 'ready' ? { status: 'ready', data: update(current.data) } : current)
+  useEffect(() => {
+    if (!enabled || !live) return
+
+    function invalidate() {
+      setRevision(value => value + 1)
+    }
+
+    function syncWhenVisible() {
+      if (document.visibilityState === 'visible') invalidate()
+    }
+
+    function onStorage(event: StorageEvent) {
+      if (event.key === todosChangedEvent) invalidate()
+    }
+
+    const timer = window.setInterval(() => {
+      if (!isFetching.current) syncWhenVisible()
+    }, syncIntervalMs)
+
+    window.addEventListener(todosChangedEvent, invalidate)
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('online', syncWhenVisible)
+    document.addEventListener('visibilitychange', syncWhenVisible)
+
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener(todosChangedEvent, invalidate)
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('online', syncWhenVisible)
+      document.removeEventListener('visibilitychange', syncWhenVisible)
+    }
+  }, [enabled, live])
+
+  function updateData(update: (data: T) => T, initialData?: T) {
+    setState(current => {
+      if (current.status === 'ready') return { status: 'ready', data: update(current.data) }
+      return initialData === undefined ? current : { status: 'ready', data: initialData }
+    })
   }
 
   return { ...state, updateData }
 }
 
-export function useTodos(enabled: boolean) {
-  return useTodoQuery(fetchTodos, '', enabled)
+export function useTodos(enabled: boolean, { live = false } = {}) {
+  return useTodoQuery(fetchActiveTodos, '', enabled, live)
+}
+
+export function useDeletedTodos(enabled: boolean) {
+  return useTodoQuery(fetchDeletedTodos, '', enabled, true)
 }
 
 export function useTodo(id: string) {
-  return useTodoQuery(fetchTodo, id)
+  return useTodoQuery(fetchTodo, id, true, true)
 }

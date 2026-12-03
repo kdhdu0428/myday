@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon'
 import { sampleDate } from '../data/home'
 import { supabase } from '../data/supabase'
 import { addRegisteredTask } from '../data/taskList'
+import { notifyTodosChanged } from '../data/todos'
 import './BrowsePages.css'
 import './TaskRegistrationPage.css'
 
@@ -79,6 +80,7 @@ export function TaskRegistrationForm({ category, onRegistered, onCancel }: {
       setIsSaving(false)
     }
 
+    notifyTodosChanged()
     window.alert('할 일을 저장했습니다.')
     onRegistered()
   }

@@ -14,7 +14,12 @@ function getCurrentPage() {
   const params = new URLSearchParams(window.location.search)
   switch (params.get('view')) {
     case 'share': return <SharePage />
-    case 'tasks': return <TaskListPage category={taskCategories.find(({ id }) => id === params.get('category'))} />
+    case 'tasks': return (
+      <TaskListPage
+        category={taskCategories.find(({ id }) => id === params.get('category'))}
+        selectedDate={params.get('date')}
+      />
+    )
     case 'task-register':
       if (params.get('step') === '3') return <SharePage />
       return params.get('step') === '2'
