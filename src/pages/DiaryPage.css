@@ -15,6 +15,7 @@
 
 .diary-weather {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: .55rem;
   justify-self: end;
@@ -42,6 +43,7 @@
 
 .diary-lookup input,
 .diary-entry-date input,
+.diary-weather select,
 .diary-editor textarea {
   min-width: 0;
   border: 1px solid #e6dfe9;
@@ -52,7 +54,7 @@
   font-weight: 400;
 }
 
-.diary-lookup input, .diary-entry-date input { padding: .5rem .65rem; }
+.diary-lookup input, .diary-entry-date input, .diary-weather select { padding: .5rem .65rem; }
 .diary-lookup-date-field { position: relative; }
 
 .diary-lookup-date-field input[type="text"] {
