@@ -1,4 +1,4 @@
-import { useRef, useState, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { diaryDateKey, moods, readSavedDiaries, useSavedDiaries, writeSavedDiaries, type Mood, type SavedDiary } from '../data/diaries'
@@ -27,26 +27,48 @@ export function DiaryPage() {
   const [emotion, setEmotion] = useState('')
   const [gratitude, setGratitude] = useState('')
   const [mood, setMood] = useState<Mood | ''>('')
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingEntry, setEditingEntry] = useState<SavedDiary | null>(null)
+  const editingId = editingEntry?.id ?? null
   const savedDiaries = useSavedDiaries()
   const [storageError, setStorageError] = useState('')
   const datePicker = useRef<HTMLInputElement>(null)
   const entryDateInput = useRef<HTMLInputElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const validDate = isValidDate(lookupDate)
   const validEntryDate = isValidDate(entryDate)
   const weatherIcon = weatherIcons[sampleWeather.condition]
-  const hasDiaryText = Boolean(emotion.trim() || gratitude.trim() ||
-    savedDiaries?.find(entry => entry.id === editingId)?.title)
+  const hasDiaryText = Boolean(emotion.trim() || gratitude.trim() || editingEntry?.title)
+  const headingDate = editingEntry ? (validEntryDate ? entryDate : editingEntry.date) : today
+
+  useEffect(() => {
+    if (editingEntry) heading.current?.focus()
+  }, [editingEntry])
 
   function validateLookup(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setShowDateError(!validDate)
   }
 
+  function rejectFutureDate(date: string) {
+    if (date <= diaryDateKey(new Date())) return false
+
+    window.alert('오늘날짜 이후로는 작성할 수 없습니다.')
+    return true
+  }
+
+  function changeEntryDate(date: string) {
+    if (isValidDate(date) && rejectFutureDate(date)) return
+    setEntryDate(date)
+  }
+
   function saveDiary() {
     if (!hasDiaryText) return
     if (!validEntryDate) {
       setShowEntryDateError(true)
+      entryDateInput.current?.focus()
+      return
+    }
+    if (rejectFutureDate(entryDate)) {
       entryDateInput.current?.focus()
       return
     }
@@ -78,19 +100,18 @@ export function DiaryPage() {
   }
 
   function editDiary(entry: SavedDiary) {
-    setEditingId(entry.id)
+    setEditingEntry(entry)
     setEntryDate(entry.date)
     setEmotion(entry.emotion)
     setGratitude(entry.gratitude)
     setMood(entry.mood)
     setShowEntryDateError(false)
     setStorageError('')
-    entryDateInput.current?.focus()
   }
 
   function clearEditor() {
-    setEditingId(null)
-    setEntryDate(today)
+    setEditingEntry(null)
+    setEntryDate(diaryDateKey(new Date()))
     setEmotion('')
     setGratitude('')
     setMood('')
@@ -118,8 +139,9 @@ export function DiaryPage() {
           <div className="summary-title">
             <span className="icon-box diary"><Icon name="diary" /></span>
             <div>
-              <h1>{editingId === null ? '일기 작성' : '일기 수정'}</h1>
-              <time dateTime={today}>{dateFormatter.format(new Date(today))}</time>
+              <h1 ref={heading} tabIndex={-1}>{editingEntry ? '일기 수정' : '일기 작성'}</h1>
+              {editingEntry?.title && <p className="diary-edit-title">{editingEntry.title}</p>}
+              <time dateTime={headingDate}>{dateFormatter.format(new Date(headingDate))}</time>
             </div>
           </div>
           <div className="diary-weather" aria-label="오늘의 날씨">
@@ -179,7 +201,7 @@ export function DiaryPage() {
               max="9999-12-31"
               required
               value={entryDate}
-              onChange={(event) => setEntryDate(event.target.value)}
+              onChange={(event) => changeEntryDate(event.target.value)}
               aria-invalid={showEntryDateError && !validEntryDate}
               aria-describedby={showEntryDateError && !validEntryDate ? 'diary-entry-date-error' : undefined}
             />
@@ -219,7 +241,9 @@ export function DiaryPage() {
           <div className="diary-actions-right">
             <button type="button" className="more-button diary-cancel" disabled={editingId === null} onClick={clearEditor}>취소</button>
             <button type="button" className="more-button diary-draft" disabled>임시저장</button>
-            <button type="button" className="more-button diary-save" disabled={!hasDiaryText} onClick={saveDiary}>저장</button>
+            <button type="button" className="more-button diary-save" disabled={!hasDiaryText} onClick={saveDiary}>
+              {editingId === null ? '저장' : '수정 저장'}
+            </button>
           </div>
         </div>
 
@@ -251,9 +275,9 @@ export function DiaryPage() {
                     {entry.emotion && <div><h3>감정 일기</h3><p>{entry.emotion}</p></div>}
                     {entry.gratitude && <div><h3>감사 일기</h3><p>{entry.gratitude}</p></div>}
                   </details>
-                  <div className="diary-actions-right">
+                  <div className="diary-archive-actions">
                     <button type="button" className="more-button" aria-label={`${entry.date} 일기 수정`}
-                      onClick={() => editDiary(entry)}>수정</button>
+                      onClick={() => editDiary(entry)}>일기 수정</button>
                     <button type="button" className="more-button diary-delete" aria-label={`${entry.date} 일기 삭제`}
                       onClick={() => deleteDiary(entry.id)}>삭제</button>
                   </div>

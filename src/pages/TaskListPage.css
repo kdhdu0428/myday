@@ -122,6 +122,8 @@
   text-decoration: none;
 }
 
+.task-page [hidden] { display: none; }
+
 .task-overview {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -157,7 +159,7 @@
   cursor: pointer;
 }
 
-.task-delete-toggle { margin-inline-start: auto; }
+.task-restore-toggle[aria-expanded="false"] { margin-inline-start: auto; }
 
 .task-filters button {
   border: 0;

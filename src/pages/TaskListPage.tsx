@@ -232,9 +232,10 @@ export function TaskListPage({ category, selectedDate }: {
           ))}
         </dl>
 
-        <section className="card" aria-label="등록된 할 일" aria-busy={isLoading}>
+        <section className="card" aria-label={showDeletedTasks ? '삭제한 할 일' : '등록된 할 일'}
+          aria-busy={showDeletedTasks ? isDeletedLoading : isLoading}>
           <div className="task-list-toolbar">
-            <div className="task-filters" role="group" aria-label="완료 상태 필터">
+            <div className="task-filters" role="group" aria-label="완료 상태 필터" hidden={showDeletedTasks}>
               {statuses.map((status) => (
                 <button type="button" key={status} aria-pressed={selectedStatus === status}
                   onClick={() => setSelectedStatus(status)}>
@@ -242,17 +243,17 @@ export function TaskListPage({ category, selectedDate }: {
                 </button>
               ))}
             </div>
+            <button type="button" className="task-delete-toggle" hidden={showDeletedTasks}
+              onClick={() => setHideDeleteButtons((hidden) => !hidden)}>
+              {hideDeleteButtons ? '삭제' : '버튼 숨기기'}
+            </button>
             <button type="button" className="task-restore-toggle"
               aria-expanded={showDeletedTasks} aria-controls="deleted-task-list"
               onClick={() => {
                 setRestoreFeedback(null)
                 setShowDeletedTasks(visible => !visible)
               }}>
-              삭제 항목 복원
-            </button>
-            <button type="button" className="task-delete-toggle"
-              onClick={() => setHideDeleteButtons((hidden) => !hidden)}>
-              {hideDeleteButtons ? '삭제' : '버튼 숨기기'}
+              {showDeletedTasks ? '할 일 목록으로' : '삭제 항목 복원'}
             </button>
           </div>
 
@@ -284,7 +285,7 @@ export function TaskListPage({ category, selectedDate }: {
             )}
           </div>
 
-          {isLoading || loadError || visibleTasks.length === 0 ? (
+          {!showDeletedTasks && (isLoading || loadError || visibleTasks.length === 0 ? (
             <div className="task-empty">
               <span className="icon-box tasks"><Icon name="tasks" /></span>
               {loadError ? <p role="alert">{loadError}</p> : (
@@ -336,7 +337,7 @@ export function TaskListPage({ category, selectedDate }: {
                 )
               })}
             </ul>
-          )}
+          ))}
         </section>
 
         <section className="card task-registration-card" aria-labelledby="task-notes-title">

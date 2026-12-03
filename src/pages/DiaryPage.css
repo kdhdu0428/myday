@@ -11,6 +11,8 @@
   color: #655e69;
 }
 
+.diary-edit-title { margin-top: .3rem; overflow-wrap: anywhere; }
+
 .diary-weather {
   display: flex;
   align-items: center;
@@ -227,6 +229,8 @@
 }
 
 .diary-archive-entry button { cursor: pointer; }
+.diary-archive-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.diary-archive-actions button { white-space: nowrap; }
 
 .diary-archive summary { cursor: pointer; overflow-wrap: anywhere; }
 .diary-archive summary time { font-weight: 650; }
@@ -255,4 +259,5 @@
 @media (max-width: 24rem) {
   .diary-page-header { grid-template-columns: minmax(0, 1fr); }
   .diary-weather { justify-self: start; }
+  .diary-archive-entry { grid-template-columns: minmax(0, 1fr); }
 }
