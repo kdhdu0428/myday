@@ -75,7 +75,13 @@
 .calendar-month-controls h2 { white-space: nowrap; padding-inline: .25rem; }
 .calendar-month-controls button[aria-label] { padding-inline: .5rem; }
 .calendar-previous svg { transform: rotate(180deg); }
-.calendar-mode { margin-block: 1rem; }
+.calendar-personal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin-block: 1rem;
+}
 
 .calendar-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .calendar-weekdays {
@@ -115,7 +121,7 @@
 
 .calendar-legend, .calendar-records { list-style: none; padding: 0; margin: 0; }
 .calendar-legend, .calendar-shared-info { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
-.calendar-personal .calendar-legend { border-top: 1px solid var(--calendar-border); padding-top: .8rem; }
+.calendar-personal-toolbar .calendar-legend { justify-content: flex-end; margin-inline-start: auto; }
 .calendar-legend li, .calendar-shared-info > span { display: inline-flex; align-items: center; gap: .35rem; }
 .calendar-legend, .calendar-shared-info { color: var(--calendar-muted); font-size: .825rem; }
 .calendar-day-dots { display: flex; gap: .2rem; }
@@ -157,11 +163,13 @@
 .calendar-shared-toolbar > button { justify-self: end; }
 .calendar-shared-info { justify-content: space-between; margin-block: 1rem .65rem; }
 .calendar-scroll { overflow-x: auto; }
-.calendar-shared-grid { min-width: 32rem; border: 1px solid var(--calendar-border); border-radius: .65rem; }
-.calendar-shared-week { grid-template-rows: 2rem repeat(3, 1.45rem) 1.45rem; border-top: 1px solid var(--calendar-border); }
-.calendar-shared-cell { grid-row: 1 / -1; min-width: 0; border-inline-end: 1px solid var(--calendar-border); }
-.calendar-shared-cell:last-of-type { border-inline-end: 0; }
-.calendar-shared-cell .calendar-day { min-height: 2rem; justify-items: start; padding: .12rem .3rem; font-size: .85rem; }
+.calendar-shared-grid { min-width: 32rem; }
+.calendar-month-grid { border: 1px solid var(--calendar-border); border-radius: .65rem; }
+.calendar-month-week { grid-template-rows: 2rem repeat(3, 1.45rem) 1.45rem; border-top: 1px solid var(--calendar-border); }
+.calendar-month-cell { grid-row: 1 / -1; min-width: 0; border-inline-end: 1px solid var(--calendar-border); }
+.calendar-month-cell:last-of-type { border-inline-end: 0; }
+.calendar-month-cell .calendar-day { min-height: 2rem; justify-items: start; padding: .12rem .3rem; font-size: .85rem; }
+.calendar-personal .calendar-month-cell .calendar-day { display: flex; flex-wrap: wrap; align-items: center; }
 
 .calendar-bar {
   z-index: 1;

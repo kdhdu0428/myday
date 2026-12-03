@@ -110,9 +110,9 @@ function SharedWeek({ days, entries, renderDay, onEvent, onMore }: {
         onClick={() => onEvent(days[first], entry)}>{entry.title}</button>
     })
 
-  return <div className="calendar-week calendar-shared-week">
+  return <div className="calendar-week calendar-month-week">
     {days.map((day, index) => (
-      <div key={+day} className="calendar-shared-cell" style={{ gridColumn: index + 1 }}>
+      <div key={+day} className="calendar-month-cell" style={{ gridColumn: index + 1 }}>
         {renderDay(day)}
       </div>
     ))}
@@ -437,7 +437,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
           <span><Icon name="users" /> 공유 멤버 {currentCalendar.members}명</span>
         </div>
         <div className="calendar-scroll">
-          <div className="calendar-shared-grid">
+          <div className="calendar-month-grid calendar-shared-grid">
             {weekdayRow}
             {weeks.map(days => <SharedWeek key={+days[0]} days={days} entries={entries}
               renderDay={renderDay} onEvent={selectSharedDay} onMore={selectSharedDay} />)}
@@ -451,17 +451,21 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
       </section> : <div className="calendar-personal">
         <section className="card calendar-card" aria-label="개인 월별 달력">
           {monthControls}
-          <div className="calendar-switch calendar-mode" role="group" aria-label="날짜 선택 방식">
-            <button type="button" className="calendar-button" aria-pressed={!rangeMode}
-              onClick={() => setSelectionMode(false)}>하루 선택</button>
-            <button type="button" className="calendar-button" aria-pressed={rangeMode}
-              onClick={() => setSelectionMode(true)}>기간 선택</button>
+          <div className="calendar-personal-toolbar">
+            <div className="calendar-switch" role="group" aria-label="날짜 선택 방식">
+              <button type="button" className="calendar-button" aria-pressed={!rangeMode}
+                onClick={() => setSelectionMode(false)}>하루 선택</button>
+              <button type="button" className="calendar-button" aria-pressed={rangeMode}
+                onClick={() => setSelectionMode(true)}>기간 선택</button>
+            </div>
+            <Legend types={personalTypes} />
           </div>
-          {weekdayRow}
-          {weeks.map(days => <div key={+days[0]} className="calendar-week">
-            {days.map(day => <div key={+day}>{renderDay(day)}</div>)}
-          </div>)}
-          <Legend types={personalTypes} />
+          <div className="calendar-month-grid">
+            {weekdayRow}
+            {weeks.map(days => <div key={+days[0]} className="calendar-week calendar-month-week">
+              {days.map(day => <div key={+day} className="calendar-month-cell">{renderDay(day)}</div>)}
+            </div>)}
+          </div>
         </section>
         <section className="card calendar-card calendar-personal-records" aria-labelledby="calendar-records-title">
           <div>
