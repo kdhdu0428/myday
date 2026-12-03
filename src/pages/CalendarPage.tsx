@@ -5,6 +5,7 @@ import {
   calendarToday, monthDate, personalEntries, personalTypes, sharedCalendars, sharedTypes,
   type CalendarEntry,
 } from '../data/calendar'
+import { useSavedDiaries } from '../data/diaries'
 import { saveTodoDetails, sortTodosByDueDate, useTodoMutation, useTodos } from '../data/todos'
 import './BrowsePages.css'
 import './CalendarPage.css'
@@ -127,6 +128,7 @@ function SharedWeek({ days, entries, renderDay, onEvent, onMore }: {
 export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const [isShared, setIsShared] = useState(shared)
   const todoQuery = useTodos(!isShared, { live: true })
+  const savedDiaries = useSavedDiaries(!isShared)
   const { isPending: isSavingTodo, run: runTodoMutation } = useTodoMutation()
   const [month, setMonth] = useState(calendarToday)
   const [selected, setSelected] = useState(+calendarToday)
@@ -163,7 +165,22 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
       }]
     })
     : []
-  const entries = isShared ? calendarEntries[calendarKey] : [...calendarEntries[0], ...todos]
+  const diaryEntries: CalendarRecord[] = (savedDiaries ?? []).flatMap(diary => {
+    const day = +new Date(`${diary.date}T00:00:00`)
+    if (!Number.isFinite(day)) return []
+
+    const description = [diary.emotion, diary.gratitude].filter(Boolean).join('\n')
+    const title = diary.title || description.split('\n')[0] || '일기'
+    return [{
+      id: `diary-${diary.id}`,
+      type: 'diary',
+      title,
+      start: day,
+      end: day,
+      description: description === title ? undefined : description,
+    }]
+  })
+  const entries = isShared ? calendarEntries[calendarKey] : [...calendarEntries[0], ...todos, ...diaryEntries]
   const currentCalendar = sharedCalendars[calendarIndex]
   const start = Math.min(selected, rangeEnd ?? selected)
   const end = Math.max(selected, rangeEnd ?? selected)
@@ -460,6 +477,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
             <p className="empty-message" role="status">할 일을 불러오는 중이에요.</p>
           )}
           {todoQuery.status === 'error' && <p className="empty-message" role="alert">{todoQuery.message}</p>}
+          {savedDiaries === null && <p className="empty-message" role="alert">저장된 일기를 불러올 수 없습니다.</p>}
           {todoQuery.status === 'ready' && selectedEntries.length > 0 &&
             !selectedEntries.some(entry => entry.type === 'task') && (
               <p className="empty-message">선택한 날짜에 할 일이 없어요.</p>

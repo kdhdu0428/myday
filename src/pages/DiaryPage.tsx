@@ -1,6 +1,7 @@
 import { useRef, useState, type SubmitEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
+import { diaryDateKey, moods, readSavedDiaries, useSavedDiaries, writeSavedDiaries, type Mood, type SavedDiary } from '../data/diaries'
 import { sampleWeather, weatherIcons } from '../data/home'
 import './BrowsePages.css'
 import './DiaryPage.css'
@@ -10,37 +11,6 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'UTC',
 })
 
-const moods = [
-  { label: '매우 좋음', emoji: '😄' },
-  { label: '좋음', emoji: '🙂' },
-  { label: '보통', emoji: '😐' },
-  { label: '나쁨', emoji: '🙁' },
-  { label: '매우 나쁨', emoji: '😢' },
-] as const
-
-type Mood = (typeof moods)[number]['label']
-
-type SavedDiary = {
-  id: string
-  date: string
-  emotion: string
-  gratitude: string
-  mood: Mood | ''
-}
-
-const diaryStorageKey = 'my-day.saved-diaries'
-
-function readSavedDiaries(): SavedDiary[] {
-  return JSON.parse(localStorage.getItem(diaryStorageKey) ?? '[]')
-}
-
-function getToday() {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-${day}`
-}
-
 function isValidDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return false
 
@@ -49,24 +19,24 @@ function isValidDate(value: string) {
 }
 
 export function DiaryPage() {
-  const today = getToday()
+  const [today] = useState(() => diaryDateKey(new Date()))
   const [lookupDate, setLookupDate] = useState(today)
   const [showDateError, setShowDateError] = useState(false)
+  const [entryDate, setEntryDate] = useState(today)
+  const [showEntryDateError, setShowEntryDateError] = useState(false)
   const [emotion, setEmotion] = useState('')
   const [gratitude, setGratitude] = useState('')
   const [mood, setMood] = useState<Mood | ''>('')
-  const [savedDiaries, setSavedDiaries] = useState<SavedDiary[] | null>(() => {
-    try {
-      return readSavedDiaries()
-    } catch {
-      return null
-    }
-  })
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const savedDiaries = useSavedDiaries()
   const [storageError, setStorageError] = useState('')
   const datePicker = useRef<HTMLInputElement>(null)
+  const entryDateInput = useRef<HTMLInputElement>(null)
   const validDate = isValidDate(lookupDate)
+  const validEntryDate = isValidDate(entryDate)
   const weatherIcon = weatherIcons[sampleWeather.condition]
-  const hasDiaryText = Boolean(emotion.trim() || gratitude.trim())
+  const hasDiaryText = Boolean(emotion.trim() || gratitude.trim() ||
+    savedDiaries?.find(entry => entry.id === editingId)?.title)
 
   function validateLookup(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -75,28 +45,57 @@ export function DiaryPage() {
 
   function saveDiary() {
     if (!hasDiaryText) return
+    if (!validEntryDate) {
+      setShowEntryDateError(true)
+      entryDateInput.current?.focus()
+      return
+    }
 
     try {
+      const saved = readSavedDiaries()
+      const existing = saved.find(entry => entry.id === editingId)
+      if (editingId !== null && !existing) {
+        setStorageError('수정할 일기를 찾을 수 없습니다. 입력한 내용은 그대로 유지됩니다.')
+        return
+      }
       const entry: SavedDiary = {
-        id: crypto.randomUUID(),
-        date: getToday(),
+        ...existing,
+        id: editingId ?? crypto.randomUUID(),
+        date: entryDate,
         emotion: emotion.trim(),
         gratitude: gratitude.trim(),
         mood,
       }
-      const entries = [entry, ...readSavedDiaries()]
-      localStorage.setItem(diaryStorageKey, JSON.stringify(entries))
-      setSavedDiaries(entries)
-      setEmotion('')
-      setGratitude('')
-      setMood('')
-      setStorageError('')
+      const entries = editingId === null ? [entry, ...saved] : saved.map(item => item.id === editingId ? entry : item)
+      writeSavedDiaries(entries)
+      clearEditor()
     } catch {
       setStorageError('일기를 저장할 수 없습니다. 브라우저 저장 공간을 확인해 주세요.')
       return
     }
 
-    window.alert('나만 보기로 저장 완료')
+    window.alert(editingId === null ? '나만 보기로 저장 완료' : '수정한 일기를 저장했습니다.')
+  }
+
+  function editDiary(entry: SavedDiary) {
+    setEditingId(entry.id)
+    setEntryDate(entry.date)
+    setEmotion(entry.emotion)
+    setGratitude(entry.gratitude)
+    setMood(entry.mood)
+    setShowEntryDateError(false)
+    setStorageError('')
+    entryDateInput.current?.focus()
+  }
+
+  function clearEditor() {
+    setEditingId(null)
+    setEntryDate(today)
+    setEmotion('')
+    setGratitude('')
+    setMood('')
+    setShowEntryDateError(false)
+    setStorageError('')
   }
 
   function deleteDiary(id: string) {
@@ -104,8 +103,7 @@ export function DiaryPage() {
 
     try {
       const entries = readSavedDiaries().filter((entry) => entry.id !== id)
-      localStorage.setItem(diaryStorageKey, JSON.stringify(entries))
-      setSavedDiaries(entries)
+      writeSavedDiaries(entries)
       setStorageError('')
     } catch {
       setStorageError('일기를 삭제할 수 없습니다. 브라우저 저장 공간을 확인해 주세요.')
@@ -120,7 +118,7 @@ export function DiaryPage() {
           <div className="summary-title">
             <span className="icon-box diary"><Icon name="diary" /></span>
             <div>
-              <h1>일기 작성</h1>
+              <h1>{editingId === null ? '일기 작성' : '일기 수정'}</h1>
               <time dateTime={today}>{dateFormatter.format(new Date(today))}</time>
             </div>
           </div>
@@ -171,9 +169,28 @@ export function DiaryPage() {
         </div>
 
         <div className="diary-editors">
+          <div className="diary-entry-date">
+            <label htmlFor="diary-entry-date">일기 날짜</label>
+            <input
+              id="diary-entry-date"
+              ref={entryDateInput}
+              type="date"
+              min="0001-01-01"
+              max="9999-12-31"
+              required
+              value={entryDate}
+              onChange={(event) => setEntryDate(event.target.value)}
+              aria-invalid={showEntryDateError && !validEntryDate}
+              aria-describedby={showEntryDateError && !validEntryDate ? 'diary-entry-date-error' : undefined}
+            />
+            {showEntryDateError && !validEntryDate && (
+              <p id="diary-entry-date-error" role="alert">저장할 일기 날짜를 선택해 주세요.</p>
+            )}
+          </div>
           <label className="card diary-editor diary-editor-emotion">
             <span>감정 일기</span>
-            <textarea placeholder="오늘 어떤 감정을 느꼈나요?" value={emotion} onChange={(event) => setEmotion(event.target.value)} />
+            <textarea placeholder="오늘 어떤 감정을 느꼈나요?" value={emotion}
+              onChange={(event) => setEmotion(event.target.value)} />
           </label>
           <label className="card diary-editor diary-editor-gratitude">
             <span>감사 일기</span>
@@ -200,7 +217,7 @@ export function DiaryPage() {
         <div className="diary-actions">
           <button type="button" className="more-button diary-delete" disabled>삭제</button>
           <div className="diary-actions-right">
-            <button type="button" className="more-button diary-cancel" disabled>취소</button>
+            <button type="button" className="more-button diary-cancel" disabled={editingId === null} onClick={clearEditor}>취소</button>
             <button type="button" className="more-button diary-draft" disabled>임시저장</button>
             <button type="button" className="more-button diary-save" disabled={!hasDiaryText} onClick={saveDiary}>저장</button>
           </div>
@@ -209,7 +226,9 @@ export function DiaryPage() {
         <section className="card diary-archive" aria-labelledby="diary-archive-title">
           <h2 id="diary-archive-title">일기 목록</h2>
           <p role="status">{storageError}</p>
-          {savedDiaries === null ? (
+          {savedDiaries === undefined ? (
+            <p role="status">저장된 일기를 불러오는 중입니다.</p>
+          ) : savedDiaries === null ? (
             <p>저장된 일기를 불러올 수 없습니다.</p>
           ) : savedDiaries.length === 0 ? (
             <p>아직 저장한 일기가 없습니다.</p>
@@ -226,19 +245,18 @@ export function DiaryPage() {
                           {' '}{entry.mood}
                         </span>
                       )}
-                      <span className="diary-archive-preview">{entry.emotion || entry.gratitude}</span>
+                      <span className="diary-archive-preview">{entry.title || entry.emotion || entry.gratitude}</span>
                     </summary>
+                    {entry.title && <div><h3>{entry.title}</h3></div>}
                     {entry.emotion && <div><h3>감정 일기</h3><p>{entry.emotion}</p></div>}
                     {entry.gratitude && <div><h3>감사 일기</h3><p>{entry.gratitude}</p></div>}
                   </details>
-                  <button
-                    type="button"
-                    className="more-button diary-delete"
-                    aria-label={`${entry.date} 일기 삭제`}
-                    onClick={() => deleteDiary(entry.id)}
-                  >
-                    삭제
-                  </button>
+                  <div className="diary-actions-right">
+                    <button type="button" className="more-button" aria-label={`${entry.date} 일기 수정`}
+                      onClick={() => editDiary(entry)}>수정</button>
+                    <button type="button" className="more-button diary-delete" aria-label={`${entry.date} 일기 삭제`}
+                      onClick={() => deleteDiary(entry.id)}>삭제</button>
+                  </div>
                 </li>
               ))}
             </ul>

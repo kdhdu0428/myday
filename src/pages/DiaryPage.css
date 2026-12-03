@@ -37,6 +37,7 @@
 }
 
 .diary-lookup input,
+.diary-entry-date input,
 .diary-editor textarea {
   min-width: 0;
   border: 1px solid #e6dfe9;
@@ -47,7 +48,7 @@
   font-weight: 400;
 }
 
-.diary-lookup input { padding: .5rem .65rem; }
+.diary-lookup input, .diary-entry-date input { padding: .5rem .65rem; }
 .diary-lookup-date-field { position: relative; }
 
 .diary-lookup-date-field input[type="text"] {
@@ -78,14 +79,23 @@
   color: #634586;
 }
 
-.diary-lookup input[aria-invalid="true"] { border-color: #ad5a58; }
-.diary-lookup p { color: #934240; }
+.diary-lookup input[aria-invalid="true"], .diary-entry-date input[aria-invalid="true"] { border-color: #ad5a58; }
+.diary-lookup p, .diary-entry-date p { color: #934240; }
 .diary-lookup button { cursor: pointer; }
 
 .diary-editors {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: inherit;
+}
+
+.diary-entry-date {
+  display: grid;
+  grid-column: 1 / -1;
+  justify-items: start;
+  gap: .4rem;
+  font-size: .9rem;
+  font-weight: 650;
 }
 
 .diary-editor {
