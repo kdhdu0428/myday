@@ -4,6 +4,7 @@ import { Icon } from './components/Icon'
 import { DiaryCard, TasksCard } from './components/SummaryCards'
 import { TaskCategoryCards } from './components/TaskCategoryCards'
 import { diaryEntries, sampleWeather, weatherIcons } from './data/home'
+import { inSharedTaskCategory, useSharedTasks } from './data/sharedTasks'
 import { getTaskPeriods, isDueInPeriod } from './data/taskPeriods'
 import { useTodos } from './data/todos'
 import './App.css'
@@ -16,13 +17,18 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
 function App() {
   const weatherIcon = weatherIcons[sampleWeather.condition]
   const query = useTodos(true)
+  const sharedQuery = useSharedTasks(true, true)
   const todos = query.status === 'ready' ? query.data : null
   const [periods] = useState(() => getTaskPeriods(new Date()))
   const [today] = periods.today
-  const counts = todos ? {
+  const personalCounts = todos ? {
     today: todos.filter(todo => isDueInPeriod(todo.due_date, periods.today)).length,
     tomorrow: todos.filter(todo => isDueInPeriod(todo.due_date, periods.tomorrow)).length,
     weekly: todos.filter(todo => isDueInPeriod(todo.due_date, periods.weekly)).length,
+  } : {}
+  const sharedCounts = sharedQuery.status === 'ready' ? {
+    shared: sharedQuery.rows.filter(row => inSharedTaskCategory(row, 'shared')).length,
+    projects: sharedQuery.rows.filter(row => inSharedTaskCategory(row, 'projects')).length,
   } : {}
 
   return (
@@ -48,7 +54,8 @@ function App() {
             <span className="weather-icon" data-icon={weatherIcon}><Icon name={weatherIcon} /></span>
           </section>
         </div>
-        <TaskCategoryCards counts={counts} />
+        <TaskCategoryCards counts={{ ...personalCounts, ...sharedCounts }}
+          sharedStatus={sharedQuery.status} />
         <div className="summaries">
           <TasksCard
             total={todos?.length ?? 0}

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { sampleDate, type TaskCategory } from '../data/home'
+import { inSharedTaskCategory, sharedTaskCategories, useSharedTasks } from '../data/sharedTasks'
 import { getTaskPeriods, getTaskWeek, isDueInPeriod, taskListHref } from '../data/taskPeriods'
 import {
   deleteTask, deleteTaskNotes, getDeletedTasks, getTaskList, getTaskNotes, restoreTask, saveTaskNotes,
@@ -50,6 +51,8 @@ export function TaskListPage({ category, selectedDate }: {
     ? categoryId
     : undefined
   const usesSupabase = !categoryId || Boolean(datePeriod)
+  const showsSharedTasks = usesSupabase || categoryId === 'shared' || categoryId === 'projects'
+  const sharedQuery = useSharedTasks(showsSharedTasks, true)
   const todoQuery = useTodos(usesSupabase, { live: true })
   const { isPending, run } = useTodoMutation()
   const registrationDialog = useRef<HTMLDialogElement>(null)
@@ -77,7 +80,9 @@ export function TaskListPage({ category, selectedDate }: {
   const storedDeletedTasks = deletedTodoQuery.status === 'ready'
     ? deletedTodoQuery.data.map(todo => ({ id: todo.id, title: todo.title, date: todo.due_date }))
     : []
-  const visibleDeletedTasks = (usesSupabase ? storedDeletedTasks : deletedTasks).filter(isInSelectedPeriod)
+  const visibleDeletedTasks = (usesSupabase ? storedDeletedTasks : deletedTasks).filter((task) =>
+    isInSelectedPeriod(task) && (categoryId !== 'projects' || ('category' in task && task.category === 'projects')),
+  )
   const isDeletedLoading = usesSupabase && showDeletedTasks && deletedTodoQuery.status === 'loading'
   const deletedLoadError = usesSupabase && deletedTodoQuery.status === 'error' ? deletedTodoQuery.message : null
   const localTasks = remainingTasks.map((task) => ({
@@ -93,7 +98,13 @@ export function TaskListPage({ category, selectedDate }: {
     completed: todo.is_completed,
     progress: 0,
   })) : []
-  const tasks = (usesSupabase ? storedTasks : localTasks).filter(isInSelectedPeriod)
+  const tasks = (usesSupabase ? storedTasks : localTasks).filter((task) =>
+    isInSelectedPeriod(task) && (categoryId !== 'projects' || ('category' in task && task.category === 'projects')),
+  )
+  const sharedRows = sharedQuery.status === 'ready'
+    ? sharedQuery.rows.filter(({ date }) => isInSelectedPeriod({ date }) &&
+        (period || !selectedDate || date === selectedDate))
+    : []
   const isLoading = usesSupabase && todoQuery.status === 'loading'
   const loadError = usesSupabase && todoQuery.status === 'error' ? todoQuery.message : null
   const completedCount = tasks.filter((task) => task.completed).length
@@ -223,16 +234,16 @@ export function TaskListPage({ category, selectedDate }: {
           )}
         </div>
 
-        <dl className="task-overview" data-task-category={category?.id}>
+        {categoryId !== 'shared' && <dl className="task-overview" data-task-category={category?.id}>
           {statuses.map((status, index) => (
             <div className="card" key={status}>
               <dt>{status}</dt>
               <dd>{isLoading || loadError ? '–' : <>{counts[index]}<span>개</span></>}</dd>
             </div>
           ))}
-        </dl>
+        </dl>}
 
-        <section className="card" aria-label={showDeletedTasks ? '삭제한 할 일' : '등록된 할 일'}
+        {categoryId !== 'shared' && <section className="card" aria-label={showDeletedTasks ? '삭제한 할 일' : '등록된 할 일'}
           aria-busy={showDeletedTasks ? isDeletedLoading : isLoading}>
           <div className="task-list-toolbar">
             <div className="task-filters" role="group" aria-label="완료 상태 필터" hidden={showDeletedTasks}>
@@ -338,7 +349,42 @@ export function TaskListPage({ category, selectedDate }: {
               })}
             </ul>
           ))}
-        </section>
+        </section>}
+
+        {showsSharedTasks && !showDeletedTasks && (
+          <section className="card task-registration-card" aria-labelledby="shared-tasks-title"
+            aria-busy={sharedQuery.status === 'loading'}>
+            <h2 id="shared-tasks-title" className="task-registration-heading">공유 업무</h2>
+            <div className="task-registration-fields">
+              {sharedQuery.status === 'loading' && <p role="status">공유 업무를 불러오는 중이에요.</p>}
+              {sharedQuery.status === 'error' && <p role="alert">{sharedQuery.message}</p>}
+              {sharedQuery.status === 'ready' && (['shared', 'projects'] as const)
+                .filter((id) => categoryId !== 'projects' || id === 'projects')
+                .map((id) => {
+                  const rows = sharedRows.filter((row) => inSharedTaskCategory(row, id))
+                  return (
+                    <section key={id} aria-labelledby={`task-list-shared-${id}`}>
+                      <h3 id={`task-list-shared-${id}`}>{sharedTaskCategories[id].label}</h3>
+                      {rows.length === 0 ? <p>표시할 업무가 없어요.</p> : (
+                        <ul className="task-list">
+                          {rows.map(({ id, title, date, content, notes }) => (
+                            <li key={id} className="task-deleted-row">
+                              <div>
+                                <h4>{title}</h4>
+                                {date ? <time dateTime={date}>{dateFormatter.format(new Date(date))}</time> : <small>날짜 미지정</small>}
+                                {content && <p className="task-row-details">{content}</p>}
+                                {notes && <p className="task-row-details">비고 {notes}</p>}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+                  )
+                })}
+            </div>
+          </section>
+        )}
 
         <section className="card task-registration-card" aria-labelledby="task-notes-title">
           <h2 id="task-notes-title" className="task-registration-heading">메모 및 비고</h2>

@@ -2,7 +2,10 @@ import { taskCategories, type TaskCategory } from '../data/home'
 import { Icon } from './Icon'
 import './TaskCategoryCards.css'
 
-export function TaskCategoryCards({ counts }: { counts: Partial<Record<TaskCategory['id'], number>> }) {
+export function TaskCategoryCards({ counts, sharedStatus }: {
+  counts: Partial<Record<TaskCategory['id'], number>>
+  sharedStatus: 'loading' | 'error' | 'ready'
+}) {
   return (
     <section className="task-categories" aria-labelledby="task-categories-title">
       <h2 id="task-categories-title">분류별 할 일</h2>
@@ -19,6 +22,11 @@ export function TaskCategoryCards({ counts }: { counts: Partial<Record<TaskCateg
             <span className="task-category-count" aria-label={counts[id] === undefined ? '집계 없음' : undefined}>
               {counts[id] === undefined ? '—' : <>{counts[id]}<span>개</span></>}
             </span>
+            {(id === 'shared' || id === 'projects') && sharedStatus !== 'ready' && (
+              <small role={sharedStatus === 'error' ? 'alert' : 'status'}>
+                {sharedStatus === 'loading' ? '불러오는 중' : '불러오지 못했습니다.'}
+              </small>
+            )}
           </a>
         ))}
       </div>

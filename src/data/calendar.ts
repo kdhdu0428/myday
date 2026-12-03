@@ -46,30 +46,7 @@ export const personalDiarySamples = [
   sample('p6', 'diary', '저녁에 읽은 책', 5),
 ]
 
-export const sharedCalendars: {
-  name: string
-  members: number
-  entries: CalendarEntry<keyof typeof sharedTypes>[]
-}[] = [
-  {
-    name: '팀 캘린더',
-    members: 5,
-    entries: [
-      sample('s1', 'project', '기획안 검토', 0, 4),
-      sample('s2', 'meeting', '주간 회의', 0),
-      sample('s3', 'work', '회의록 정리', 0, 2),
-      sample('s4', 'meeting', '디자인 검토 회의', 0),
-      sample('s5', 'work', '자료 공유', 4, 3),
-      sample('s6', 'project', '초안 정리', 5),
-    ],
-  },
-  {
-    name: '스터디 캘린더',
-    members: 3,
-    entries: [
-      sample('s7', 'meeting', '스터디 모임', 0),
-      sample('s8', 'work', '발표 자료 준비', 1, 3),
-      sample('s9', 'project', '공동 과제', 4, 3),
-    ],
-  },
+export const sharedCalendars = [
+  { name: '팀 캘린더', members: 5 },
+  { name: '스터디 캘린더', members: 3 },
 ]

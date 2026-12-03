@@ -6,6 +6,7 @@ import {
   type CalendarEntry,
 } from '../data/calendar'
 import { useSavedDiaries } from '../data/diaries'
+import { inSharedTaskCategory, useSharedTasks } from '../data/sharedTasks'
 import { taskListHref } from '../data/taskPeriods'
 import { saveTodoDetails, sortTodosByDueDate, useTodoMutation, useTodos } from '../data/todos'
 import './BrowsePages.css'
@@ -13,9 +14,14 @@ import './CalendarPage.css'
 
 const weekdays = ['일', '월', '화', '수', '목', '금', '토']
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long' })
-type EntryTypes = Record<string, { label: string; tone: string }>
+type EntryTypes = Record<string, { label: string; tone: string; shared?: boolean }>
+const personalViewTypes: EntryTypes = {
+  ...personalTypes,
+  work: { ...sharedTypes.work, label: '공유 일정 및 업무', shared: true },
+  project: { ...sharedTypes.project, label: '프로젝트 진행사항 정리', shared: true },
+}
 type ScheduleDraft = { id?: string; title: string; type: string; start: string; end: string; description?: string }
-type CalendarRecord = CalendarEntry & { completed?: boolean; description?: string | null }
+type CalendarRecord = CalendarEntry & { completed?: boolean; description?: string | null; readOnly?: boolean }
 
 function inputDate(value: number) {
   const date = new Date(value)
@@ -43,8 +49,8 @@ function getWeeks(month: Date) {
 
 function Legend({ types }: { types: EntryTypes }) {
   return <ul className="calendar-legend">
-    {Object.values(types).map(({ label, tone }) => (
-      <li key={label}><span className="calendar-dot" data-tone={tone} />{label}</li>
+    {Object.values(types).map(({ label, tone, shared }) => (
+      <li key={label}><span className="calendar-dot" data-tone={tone} data-shared={shared} />{label}</li>
     ))}
   </ul>
 }
@@ -83,9 +89,9 @@ function RecordList({ entries, types, activeId, onSelect }: {
 
 function SharedWeek({ days, entries, renderDay, onEvent, onMore }: {
   days: Date[]
-  entries: CalendarEntry[]
+  entries: CalendarRecord[]
   renderDay: (day: Date) => React.ReactNode
-  onEvent: (day: Date, entry: CalendarEntry) => void
+  onEvent: (day: Date, entry: CalendarRecord) => void
   onMore: (day: Date) => void
 }) {
   const laneEnds = Array<number>(3).fill(-1)
@@ -129,6 +135,7 @@ function SharedWeek({ days, entries, renderDay, onEvent, onMore }: {
 export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const [isShared, setIsShared] = useState(shared)
   const todoQuery = useTodos(!isShared, { live: true })
+  const sharedQuery = useSharedTasks(true, true)
   const savedDiaries = useSavedDiaries(!isShared)
   const { isPending: isSavingTodo, run: runTodoMutation } = useTodoMutation()
   const [month, setMonth] = useState(calendarToday)
@@ -140,7 +147,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const [calendarIndex, setCalendarIndex] = useState(0)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [calendarEntries, setCalendarEntries] = useState<CalendarEntry[][]>(
-    () => [personalEntries, ...sharedCalendars.map(calendar => calendar.entries)],
+    () => [personalEntries, ...sharedCalendars.map(() => [])],
   )
   const [editor, setEditor] = useState<ScheduleDraft | null>(null)
   const [drafts, setDrafts] = useState<Record<string, ScheduleDraft>>({})
@@ -181,11 +188,33 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
       description: description === title ? undefined : description,
     }]
   })
-  const entries = isShared ? calendarEntries[calendarKey] : [...calendarEntries[0], ...todos, ...diaryEntries]
+  const sharedTaskRecords: CalendarRecord[] = sharedQuery.status === 'ready'
+    ? sharedQuery.rows.flatMap(row => {
+      if (!row.date) return []
+      const day = +new Date(`${row.date}T00:00:00`)
+      if (!Number.isFinite(day)) return []
+      const type = inSharedTaskCategory(row, 'projects') ? 'project'
+        : inSharedTaskCategory(row, 'shared') ? 'work' : null
+      if (!type) return []
+      return [{
+        id: `shared-task-${row.id}`,
+        title: row.title,
+        type,
+        start: day,
+        end: day,
+        description: row.content,
+        readOnly: true,
+      }]
+    })
+    : []
+  const entries: CalendarRecord[] = isShared
+    ? [...calendarEntries[calendarKey], ...sharedTaskRecords]
+    : [...calendarEntries[0], ...todos, ...diaryEntries, ...sharedTaskRecords]
   const currentCalendar = sharedCalendars[calendarIndex]
   const start = Math.min(selected, rangeEnd ?? selected)
   const end = Math.max(selected, rangeEnd ?? selected)
   const weeks = getWeeks(month)
+  const sharedDayEntries = sharedDay === null ? [] : entries.filter(entry => overlaps(entry, sharedDay))
   const selectedEntries = isShared ? [] : entries.filter(entry => overlaps(entry, start, end))
   const isEditingTodo = !isShared && editor?.type === 'task'
 
@@ -213,7 +242,10 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
   }
 
   function selectRecord(entry: CalendarRecord) {
-    if (isShared || entry.type === 'event' || entry.type === 'task') openEditor(entry)
+    if (entry.readOnly) {
+      closeEditor()
+      setActiveId(entry.id)
+    } else if (isShared || entry.type === 'event' || entry.type === 'task') openEditor(entry)
     else setActiveId(entry.id)
   }
 
@@ -310,9 +342,9 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
       : '임시저장했습니다. 일정 추가 버튼을 다시 누르면 이어서 편집할 수 있습니다.')
   }
 
-  function selectSharedDay(day: Date, entry?: CalendarEntry) {
+  function selectSharedDay(day: Date, entry?: CalendarRecord) {
     setSharedDay(+day)
-    if (entry) openEditor(entry)
+    if (entry) selectRecord(entry)
     else setActiveId(null)
   }
 
@@ -375,18 +407,19 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
     const inSelection = isShared ? value === sharedDay : value >= start && value <= end
     const endpoint = isShared ? inSelection : value === start || value === end
     const types = isShared ? [] : [...new Set(
-      entries.filter(entry => overlaps(entry, value)).map(entry => entry.type as keyof typeof personalTypes),
+      entries.filter(entry => overlaps(entry, value)).map(entry => entry.type),
     )]
 
     return <button type="button" className="calendar-day"
       data-weekday={day.getDay()} data-outside={day.getMonth() !== month.getMonth()}
       data-selection={endpoint ? 'end' : inSelection ? 'middle' : undefined}
-      aria-label={[dateLabel(value), ...types.map(type => personalTypes[type].label)].join(', ')}
+      aria-label={[dateLabel(value), ...types.map(type => personalViewTypes[type].label)].join(', ')}
       aria-current={value === +calendarToday ? 'date' : undefined}
       aria-pressed={inSelection} onClick={() => selectDay(day)}>
       <span className="calendar-day-number">{day.getDate()}</span>
       {!isShared && <span className="calendar-day-dots" aria-hidden="true">
-        {types.map(type => <span key={type} className="calendar-dot" data-tone={personalTypes[type].tone} />)}
+        {types.map(type => <span key={type} className="calendar-dot" data-tone={personalViewTypes[type].tone}
+          data-shared={personalViewTypes[type].shared} />)}
       </span>}
     </button>
   }
@@ -443,10 +476,19 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
               renderDay={renderDay} onEvent={selectSharedDay} onMore={selectSharedDay} />)}
           </div>
         </div>
+        {sharedQuery.status === 'loading' && (
+          <p className="empty-message" role="status">공유 업무를 불러오는 중이에요.</p>
+        )}
+        {sharedQuery.status === 'error' && <p className="empty-message" role="alert">{sharedQuery.message}</p>}
+        {sharedQuery.status === 'ready' && sharedDay === null &&
+          !entries.some(entry => overlaps(entry, +monthDate(month, 1), +new Date(month.getFullYear(), month.getMonth() + 1, 0))) && (
+            <p className="empty-message">이번 달에는 표시할 일정이 없습니다.</p>
+          )}
         {sharedDay !== null && <section className="calendar-shared-records" aria-label="선택한 날짜의 일정">
           <h2>{dateLabel(sharedDay)}</h2>
-          <RecordList entries={entries.filter(entry => overlaps(entry, sharedDay))}
-            types={sharedTypes} activeId={activeId} onSelect={selectRecord} />
+          {(sharedDayEntries.length > 0 || sharedQuery.status === 'ready') && (
+            <RecordList entries={sharedDayEntries} types={sharedTypes} activeId={activeId} onSelect={selectRecord} />
+          )}
         </section>}
       </section> : <div className="calendar-personal">
         <section className="card calendar-card" aria-label="개인 월별 달력">
@@ -458,7 +500,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
               <button type="button" className="calendar-button" aria-pressed={rangeMode}
                 onClick={() => setSelectionMode(true)}>기간 선택</button>
             </div>
-            <Legend types={personalTypes} />
+            <Legend types={personalViewTypes} />
           </div>
           <div className="calendar-month-grid">
             {weekdayRow}
@@ -473,16 +515,20 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
             <p aria-live="polite">{dateLabel(start, end)}</p>
             {rangeMode && rangeEnd === null && <p>{choosingEnd ? '종료일' : '시작일'}을 선택해 주세요.</p>}
           </div>
-          {(selectedEntries.length > 0 || todoQuery.status === 'ready') && (
+          {(selectedEntries.length > 0 || (todoQuery.status === 'ready' && sharedQuery.status === 'ready')) && (
             <RecordList entries={selectedEntries}
-              types={personalTypes} activeId={activeId} onSelect={selectRecord} />
+              types={personalViewTypes} activeId={activeId} onSelect={selectRecord} />
           )}
           {todoQuery.status === 'loading' && (
             <p className="empty-message" role="status">할 일을 불러오는 중이에요.</p>
           )}
           {todoQuery.status === 'error' && <p className="empty-message" role="alert">{todoQuery.message}</p>}
+          {sharedQuery.status === 'loading' && (
+            <p className="empty-message" role="status">공유 업무를 불러오는 중이에요.</p>
+          )}
+          {sharedQuery.status === 'error' && <p className="empty-message" role="alert">{sharedQuery.message}</p>}
           {savedDiaries === null && <p className="empty-message" role="alert">저장된 일기를 불러올 수 없습니다.</p>}
-          {todoQuery.status === 'ready' && selectedEntries.length > 0 &&
+          {todoQuery.status === 'ready' && selectedEntries.some(entry => !entry.readOnly) &&
             !selectedEntries.some(entry => entry.type === 'task') && (
               <p className="empty-message">선택한 날짜에 할 일이 없어요.</p>
             )}

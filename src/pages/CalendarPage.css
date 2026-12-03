@@ -126,6 +126,7 @@
 .calendar-legend, .calendar-shared-info { color: var(--calendar-muted); font-size: .825rem; }
 .calendar-day-dots { display: flex; gap: .2rem; }
 .calendar-dot { width: .42rem; height: .42rem; border-radius: 50%; background: var(--calendar-dot); }
+.calendar-dot[data-shared="true"] { background: transparent; border: 1px solid var(--calendar-dot); }
 .calendar-day[data-selection="end"] .calendar-dot { box-shadow: 0 0 0 1px #fff; }
 
 .calendar-page [data-tone="green"] { --calendar-fill: #e6f5ed; --calendar-ink: #26573f; --calendar-dot: #519367; }
