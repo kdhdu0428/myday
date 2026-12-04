@@ -1,3 +1,6 @@
+import { useContext, useEffect, useState } from 'react'
+import { AuthUserContext } from './authUser'
+import { privateRequest } from './privateSession'
 import { supabase } from './supabase'
 
 export const diaryWeatherOptions = ['맑음', '흐림', '비', '눈'] as const
@@ -9,24 +12,28 @@ export type DiaryEntry = {
   weather: DiaryWeather | null
   emotion_diary: string | null
   gratitude_diary: string | null
+  status: DiaryStatus
 }
 
-type DiaryInput = Omit<DiaryEntry, 'id'>
-const columns = 'id,date,weather,emotion_diary,gratitude_diary'
+export type DiaryStatus = 'draft' | 'completed'
+type DiaryInput = Omit<DiaryEntry, 'id' | 'status'>
+const columns = 'id,date,weather,emotion_diary,gratitude_diary,status'
 
 function diaryTable() {
   if (!supabase) throw new Error('Supabase 연결 설정을 확인해 주세요.')
   return supabase.from('diaries')
 }
 
-export async function fetchDiaryEntries(date: string | null, signal: AbortSignal): Promise<DiaryEntry[]> {
+export async function fetchDiaryEntries(userId: string, date: string | null, signal: AbortSignal, completedOnly = false): Promise<DiaryEntry[]> {
+  signal = privateRequest(userId, signal)
   const entries: DiaryEntry[] = []
   const pageSize = 100
   let lastId: string | undefined
 
   while (!signal.aborted) {
-    const query = diaryTable().select(columns).order('id').limit(pageSize).abortSignal(signal)
+    const query = diaryTable().select(columns).eq('user_id', userId).order('id').limit(pageSize).abortSignal(signal)
     if (date) query.eq('date', date)
+    if (completedOnly) query.eq('status', 'completed')
     const { data, error } = await (lastId ? query.gt('id', lastId) : query)
     if (error) throw error
     entries.push(...data)
@@ -37,21 +44,43 @@ export async function fetchDiaryEntries(date: string | null, signal: AbortSignal
   return entries.sort((first, second) => second.date.localeCompare(first.date))
 }
 
-export async function fetchDiaryEntry(id: string, signal: AbortSignal): Promise<DiaryEntry | null> {
-  const { data, error } = await diaryTable().select(columns).eq('id', id).abortSignal(signal).maybeSingle()
+export async function fetchDiaryEntry(userId: string, id: string, signal: AbortSignal): Promise<DiaryEntry | null> {
+  const { data, error } = await diaryTable().select(columns).eq('id', id).eq('user_id', userId)
+    .abortSignal(privateRequest(userId, signal)).maybeSingle()
   if (error) throw error
   return data
 }
 
-export async function persistDiaryEntry(input: DiaryInput, id: string | null) {
-  const values = { ...input, status: 'completed' }
+export async function persistDiaryEntry(userId: string | undefined, input: DiaryInput, id: string | null, status: DiaryStatus) {
+  const signal = privateRequest(userId)
+  const values = { ...input, status }
   const table = diaryTable()
-  const query = id ? table.update(values).eq('id', id) : table.insert(values)
-  const { error } = await query.select('id').single()
+  const query = id ? table.update(values).eq('id', id).eq('user_id', userId) : table.insert({ ...values, user_id: userId })
+  const { error } = await query.select('id').abortSignal(signal).single()
+  signal.throwIfAborted()
   if (error) throw error
 }
 
-export async function removeDiaryEntry(id: string) {
-  const { error } = await diaryTable().delete().eq('id', id).select('id').single()
+export async function removeDiaryEntry(userId: string | undefined, id: string) {
+  const signal = privateRequest(userId)
+  const { error } = await diaryTable().delete().eq('id', id).eq('user_id', userId).select('id').abortSignal(signal).single()
+  signal.throwIfAborted()
   if (error) throw error
+}
+
+export function useCompletedDiaries(enabled = true) {
+  const userId = useContext(AuthUserContext)?.id
+  const [entries, setEntries] = useState<DiaryEntry[] | null>()
+
+  useEffect(() => {
+    if (!enabled || !userId) return
+    const request = new AbortController()
+    fetchDiaryEntries(userId, null, request.signal, true).then(
+      rows => { if (!request.signal.aborted) setEntries(rows) },
+      () => { if (!request.signal.aborted) setEntries(null) },
+    )
+    return () => request.abort()
+  }, [enabled, userId])
+
+  return enabled ? entries : undefined
 }

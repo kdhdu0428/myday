@@ -1,6 +1,7 @@
-import { Fragment, useState, type SubmitEvent } from 'react'
+import { Fragment, useContext, useState, type SubmitEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
+import { AuthUserContext } from '../data/authUser'
 import { taskGroups } from '../data/taskCategorySamples'
 import { deleteStoredTodo, saveTodoDetails, toggleTodoCompletion, useTodo, useTodoMutation } from '../data/todos'
 import './BrowsePages.css'
@@ -11,6 +12,7 @@ const dueDateFormatter = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', t
 const completedAtFormatter = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeStyle: 'short' })
 
 function StoredTaskDetails({ id }: { id: string }) {
+  const userId = useContext(AuthUserContext)?.id
   const query = useTodo(id)
   const todo = query.status === 'ready' ? query.data : null
   const [isEditing, setIsEditing] = useState(false)
@@ -22,7 +24,7 @@ function StoredTaskDetails({ id }: { id: string }) {
     const fields = new FormData(event.currentTarget)
 
     void run(async () => {
-      const updated = await saveTodoDetails(todo.id, fields)
+      const updated = await saveTodoDetails(userId, todo.id, fields)
       query.updateData(() => updated)
       setIsEditing(false)
       window.alert('수정한 할 일을 저장했습니다.')
@@ -32,7 +34,7 @@ function StoredTaskDetails({ id }: { id: string }) {
   function changeCompletion() {
     if (!todo) return
     void run(async () => {
-      const updated = await toggleTodoCompletion(todo.id, todo.is_completed)
+      const updated = await toggleTodoCompletion(userId, todo.id, todo.is_completed)
       query.updateData(() => updated)
       window.alert(updated.is_completed ? '할 일을 완료했습니다.' : '할 일을 미완료로 변경했습니다.')
     })
@@ -41,7 +43,7 @@ function StoredTaskDetails({ id }: { id: string }) {
   function removeTodo() {
     if (!todo || isPending || !window.confirm('이 할 일을 삭제할까요?')) return
     void run(async () => {
-      await deleteStoredTodo(todo.id)
+      await deleteStoredTodo(userId, todo.id)
       query.updateData(() => null)
       window.alert('할 일을 삭제했습니다.')
       window.location.assign('?view=tasks')

@@ -2,8 +2,9 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { taskCategories } from '../data/home'
-import { inSharedTaskCategory, sharedTaskCategories, useSharedTasks, type SharedTask, type SharedTaskCategory } from '../data/sharedTasks'
+import { inSharedTaskCategory, setSharedTasksDeleted, sharedTaskCategories, useSharedTasks, type SharedTask, type SharedTaskCategory } from '../data/sharedTasks'
 import { supabase } from '../data/supabase'
+import { DeletedSharedTasks } from './DeletedSharedTasks'
 import './BrowsePages.css'
 import './TaskRegistrationPage.css'
 import './TaskRegistrationDetailsPage.css'
@@ -26,10 +27,13 @@ type ShareItem = {
 export function SharePage() {
   const [items, setItems] = useState<ShareItem[]>([])
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
-  const [deletedItems, setDeletedItems] = useState<ShareItem[]>([])
+  const [selectedStoredIds, setSelectedStoredIds] = useState<Set<string>>(new Set())
+  const [discardedItems, setDiscardedItems] = useState<ShareItem[]>([])
   const nextItemId = useRef(0)
   const storedItems = useRef(new Map<number, { id: string; status: SaveStatus }>())
   const saving = useRef(false)
+  const deleting = useRef(false)
+  const editingDeleted = useRef(false)
   const [notes, setNotes] = useState('')
   const [fields, setFields] = useState({ shared: emptyFields, projects: emptyFields })
   const [preview, setPreview] = useState<{ row: SharedTask; category: SharedTaskCategory } | null>(null)
@@ -37,7 +41,11 @@ export function SharePage() {
   const [searchDate, setSearchDate] = useState('')
   const [revision, setRevision] = useState(0)
   const [isSaving, setIsSaving] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [isEditingDeleted, setIsEditingDeleted] = useState(false)
   const [saveMessage, setSaveMessage] = useState('')
+  const [deleteMessage, setDeleteMessage] = useState('')
+  const [deletedTasksOpen, setDeletedTasksOpen] = useState(false)
   const query = useSharedTasks(true, false, revision)
   const searchText = keyword.trim().toLocaleLowerCase()
   const databaseRows = query.status === 'ready' ? query.rows : []
@@ -47,6 +55,19 @@ export function SharePage() {
   )
   const databaseIds = new Set(databaseRows.map(({ id }) => id))
   const localItems = items.filter(({ storedId }) => !storedId || !databaseIds.has(storedId))
+  const selectedRows = visibleRows.filter(({ id }) => selectedStoredIds.has(id))
+  const selectedLocalItems = localItems.filter(({ id }) => selectedIds.has(id))
+  const selectionCount = selectedRows.length + selectedLocalItems.length
+  const isMutating = isSaving || isDeleting || isEditingDeleted
+
+  function setDeletedMutationPending(pending: boolean) {
+    editingDeleted.current = pending
+    setIsEditingDeleted(pending)
+  }
+
+  function refreshTasks() {
+    setRevision((previous) => previous + 1)
+  }
 
   function changeField(category: SharedTaskCategory, field: keyof typeof emptyFields, value: string) {
     setFields((previous) => ({ ...previous, [category]: { ...previous[category], [field]: value } }))
@@ -54,7 +75,7 @@ export function SharePage() {
 
   function addItem(event: FormEvent<HTMLFormElement>, category: string, categoryId: SharedTaskCategory) {
     event.preventDefault()
-    if (saving.current || preview) return
+    if (saving.current || deleting.current || editingDeleted.current || preview) return
     const form = event.currentTarget
     const data = new FormData(form)
     const title = String(data.get('title')).trim()
@@ -87,7 +108,7 @@ export function SharePage() {
   }
 
   async function saveItems(status: SaveStatus) {
-    if (saving.current || preview) return
+    if (saving.current || deleting.current || editingDeleted.current || preview) return
     const pendingItems = items.filter(({ id }) => storedItems.current.get(id)?.status !== 'saved')
     if (pendingItems.length === 0) {
       setSaveMessage('저장할 항목을 먼저 추가해 주세요.')
@@ -114,8 +135,11 @@ export function SharePage() {
         }
         const existing = storedItems.current.get(item.id)
         const table = supabase.from('shared_tasks')
-        const request = existing ? table.update(values).eq('id', existing.id) : table.insert(values)
-        const { data, error } = await request.select('id').single()
+        const request = existing ? table.update(values).eq('id', existing.id).eq('is_deleted', false) : table.insert(values)
+        let { data, error } = await request.select('id').single()
+        if (existing && error?.code === '42703') {
+          ({ data, error } = await supabase.from('shared_tasks').update(values).eq('id', existing.id).select('id').single())
+        }
         if (error || !data) throw error ?? new Error('저장된 항목을 확인할 수 없습니다.')
         storedItems.current.set(item.id, { id: data.id, status })
         setItems((previous) => previous.map((entry) => entry.id === item.id ? { ...entry, storedId: data.id } : entry))
@@ -126,7 +150,7 @@ export function SharePage() {
     } catch {
       setSaveMessage(`저장 중 문제가 발생했습니다. ${completed}건 처리되었으며, 입력 내용은 유지됩니다. 다시 시도해 주세요.`)
     } finally {
-      if (completed > 0) setRevision((previous) => previous + 1)
+      if (completed > 0) refreshTasks()
       saving.current = false
       setIsSaving(false)
     }
@@ -141,13 +165,59 @@ export function SharePage() {
     })
   }
 
-  function deleteSelectedItems() {
-    if (saving.current || selectedIds.size === 0 || !window.confirm('삭제할까요?')) return
+  function selectStoredItem(id: string, checked: boolean) {
+    setSelectedStoredIds((previous) => {
+      const next = new Set(previous)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
 
-    const removedItems = items.filter(({ id }) => selectedIds.has(id))
-    setDeletedItems((previous) => [...removedItems, ...previous])
-    setItems((previous) => previous.filter(({ id }) => !selectedIds.has(id)))
-    setSelectedIds(new Set())
+  async function deleteSelectedItems() {
+    if (saving.current || deleting.current || editingDeleted.current || selectionCount === 0 ||
+      !window.confirm(`선택한 항목 ${selectionCount}건을 삭제할까요?`)) return
+
+    const storedIds = new Set(selectedRows.map(({ id }) => id))
+    for (const item of selectedLocalItems) {
+      if (item.storedId) storedIds.add(item.storedId)
+    }
+    deleting.current = true
+    setIsDeleting(true)
+    setDeleteMessage('')
+    try {
+      const { updated: removedStoredIds, schemaMissing } = await setSharedTasksDeleted([...storedIds], true)
+
+      const removedLocalItems = selectedLocalItems.filter(({ storedId }) => !storedId || removedStoredIds.has(storedId))
+      const removedRows = selectedRows.filter(({ id }) => removedStoredIds.has(id))
+      const removedLocalIds = new Set(removedLocalItems.map(({ id }) => id))
+      for (const item of items) {
+        if (item.storedId && removedStoredIds.has(item.storedId)) removedLocalIds.add(item.id)
+      }
+      for (const id of removedLocalIds) storedItems.current.delete(id)
+      setItems((previous) => previous.filter(({ id }) => !removedLocalIds.has(id)))
+      setDiscardedItems((previous) => [...removedLocalItems.filter(({ storedId }) => !storedId), ...previous])
+      setSelectedIds(new Set())
+      setSelectedStoredIds(new Set())
+
+      if (removedStoredIds.size > 0) {
+        setDeletedTasksOpen(true)
+        setPreview((previous) => previous && removedStoredIds.has(previous.row.id) ? null : previous)
+        refreshTasks()
+      }
+
+      const removedCount = removedRows.length + removedLocalItems.length
+      const failedCount = selectionCount - removedCount
+      const failureReason = schemaMissing
+        ? 'Supabase에 삭제 내역 설정을 적용해야 합니다.'
+        : '업무 상태 또는 연결 상태를 확인해 주세요.'
+      setDeleteMessage(failedCount > 0
+        ? `${removedCount}건 삭제, ${failedCount}건 삭제 실패. ${failureReason}`
+        : `${removedCount}건을 삭제했습니다.`)
+    } finally {
+      deleting.current = false
+      setIsDeleting(false)
+    }
   }
 
   return (
@@ -173,8 +243,8 @@ export function SharePage() {
           </div>
           <div className="share-page-actions share-header-save">
             <span role="status">{isSaving ? '저장 중입니다.' : saveMessage}</span>
-            <button className="more-button" type="button" disabled={isSaving || Boolean(preview)} onClick={() => void saveItems('draft')}>임시저장</button>
-            <button className="more-button share-save" type="button" disabled={isSaving || Boolean(preview)} onClick={() => void saveItems('saved')}>저장</button>
+            <button className="more-button" type="button" disabled={isMutating || Boolean(preview)} onClick={() => void saveItems('draft')}>임시저장</button>
+            <button className="more-button share-save" type="button" disabled={isMutating || Boolean(preview)} onClick={() => void saveItems('saved')}>저장</button>
           </div>
         </div>
 
@@ -186,7 +256,7 @@ export function SharePage() {
             <section key={id} className="card task-registration-card share-card" data-tone={tone} aria-labelledby={`share-${id}`}>
               <div className="task-registration-heading share-card-heading">
                 <h2 id={`share-${id}`}>{title}</h2>
-                <button className="share-card-add-icon" type="submit" form={`share-form-${id}`} aria-label={`${title} 항목 추가`} disabled={isSaving || Boolean(preview)}>
+                <button className="share-card-add-icon" type="submit" form={`share-form-${id}`} aria-label={`${title} 항목 추가`} disabled={isMutating || Boolean(preview)}>
                   <Icon name="plus" />
                 </button>
               </div>
@@ -212,7 +282,7 @@ export function SharePage() {
                   <textarea name="details" rows={4} value={displayed.details} readOnly={Boolean(row)}
                     onChange={(event) => changeField(id, 'details', event.currentTarget.value)} />
                 </label>
-                <button className="task-group-add" type="submit" aria-label={`${title} 항목 추가`} disabled={isSaving || Boolean(preview)}>
+                <button className="task-group-add" type="submit" aria-label={`${title} 항목 추가`} disabled={isMutating || Boolean(preview)}>
                   <Icon name="plus" /> 항목 추가
                 </button>
               </form>
@@ -223,19 +293,30 @@ export function SharePage() {
           <section className="card task-registration-card share-card share-list" data-tone="yellow" aria-labelledby="share-list">
             <div className="task-registration-heading share-card-heading">
               <h2 id="share-list">목록</h2>
-              <button className="more-button share-list-delete" type="button" disabled={isSaving || selectedIds.size === 0} onClick={deleteSelectedItems}>
+              <button className="more-button share-list-delete" type="button" disabled={isMutating || selectionCount === 0} onClick={() => void deleteSelectedItems()}>
                 삭제
               </button>
             </div>
             <div className="task-registration-fields share-card-fields share-list-search" role="search" aria-label="업무조회">
               <label>제목 또는 업무 내용
-                <input type="search" value={keyword} onChange={(event) => setKeyword(event.currentTarget.value)} />
+                <input type="search" value={keyword} onChange={(event) => {
+                  setKeyword(event.currentTarget.value)
+                  setSelectedStoredIds(new Set())
+                }} />
               </label>
               <label>날짜
-                <input type="date" value={searchDate} onChange={(event) => setSearchDate(event.currentTarget.value)} />
+                <input type="date" value={searchDate} onChange={(event) => {
+                  setSearchDate(event.currentTarget.value)
+                  setSelectedStoredIds(new Set())
+                }} />
               </label>
             </div>
-            <div className="task-registration-fields share-card-fields" aria-live="polite" aria-busy={query.status === 'loading'}>
+            {(isDeleting || deleteMessage) && (
+              <p className="task-registration-fields share-delete-status" role="status">
+                {isDeleting ? '삭제 중입니다.' : deleteMessage}
+              </p>
+            )}
+            <div className="task-registration-fields share-card-fields" aria-live="polite" aria-busy={query.status === 'loading' || isDeleting}>
               {query.status === 'loading' && <p role="status">공유 업무를 불러오는 중입니다.</p>}
               {query.status === 'error' && <p role="alert">{query.message}</p>}
               {query.status === 'ready' && shareCards.map(({ id, title }) => {
@@ -247,9 +328,18 @@ export function SharePage() {
                       <ul className="share-list-items">
                         {rows.map((row) => (
                           <li key={row.id}>
-                            <button type="button" className="more-button" disabled={isSaving}
-                              aria-pressed={preview?.row.id === row.id}
-                              onClick={() => setPreview({ row, category: id })}>{row.title}</button>
+                            <div className="share-list-item-heading">
+                              <input
+                                type="checkbox"
+                                aria-label={`${title} ${row.title} 선택`}
+                                checked={selectedStoredIds.has(row.id)}
+                                disabled={isMutating}
+                                onChange={(event) => selectStoredItem(row.id, event.currentTarget.checked)}
+                              />
+                              <button type="button" className="more-button" disabled={isMutating}
+                                aria-pressed={preview?.row.id === row.id}
+                                onClick={() => setPreview({ row, category: id })}>{row.title}</button>
+                            </div>
                             <p className="share-list-meta">
                               {row.status === 'draft' ? '임시저장' : '저장 완료'}
                               {row.date && <time dateTime={row.date}>{row.date}</time>}
@@ -271,6 +361,7 @@ export function SharePage() {
                           type="checkbox"
                           aria-label={`${category} ${title} 선택`}
                           checked={selectedIds.has(id)}
+                          disabled={isMutating}
                           onChange={(event) => selectItem(id, event.currentTarget.checked)}
                         />
                         <h3>{title}</h3>
@@ -285,23 +376,16 @@ export function SharePage() {
                 </ul>
               )}
             </div>
-            <details className="task-registration-fields share-deletion-history">
-              <summary>삭제 내역</summary>
-              <div className="share-deletion-groups">
-                <section>
-                  <h3>내가 삭제한 항목</h3>
-                  {deletedItems.length === 0 ? (
-                    <p>삭제한 항목이 없습니다.</p>
-                  ) : (
-                    <ul>
-                      {deletedItems.map(({ id, category, title }) => (
-                        <li key={id}>{title} ({category})</li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              </div>
-            </details>
+            <DeletedSharedTasks revision={revision} disabled={isMutating} open={deletedTasksOpen}
+              onOpenChange={setDeletedTasksOpen} onPending={setDeletedMutationPending} onChange={refreshTasks} />
+            {discardedItems.length > 0 && (
+              <details className="task-registration-fields share-deletion-history">
+                <summary>저장 전 삭제 내역</summary>
+                <ul>
+                  {discardedItems.map(({ id, category, title }) => <li key={id}>{title} ({category})</li>)}
+                </ul>
+              </details>
+            )}
           </section>
 
           <section className="card task-registration-card share-card share-notes" data-tone="yellow" aria-labelledby="share-notes">
@@ -316,8 +400,8 @@ export function SharePage() {
           <div className="share-page-actions share-footer-actions">
             <span className="share-footer-status">{isSaving ? '저장 중입니다.' : saveMessage}</span>
             {preview && <button className="more-button" type="button" onClick={() => setPreview(null)}>조회 닫기</button>}
-            <button className="more-button" type="button" disabled={isSaving || Boolean(preview)} onClick={() => void saveItems('draft')}>임시저장</button>
-            <button className="more-button share-save" type="button" disabled={isSaving || Boolean(preview)} onClick={() => void saveItems('saved')}>저장</button>
+            <button className="more-button" type="button" disabled={isMutating || Boolean(preview)} onClick={() => void saveItems('draft')}>임시저장</button>
+            <button className="more-button share-save" type="button" disabled={isMutating || Boolean(preview)} onClick={() => void saveItems('saved')}>저장</button>
           </div>
         </div>
       </main>

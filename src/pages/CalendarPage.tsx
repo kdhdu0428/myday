@@ -1,11 +1,12 @@
-﻿import { useRef, useState } from 'react'
+﻿import { useContext, useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import {
   calendarToday, monthDate, personalEntries, personalTypes, sharedCalendars, sharedTypes,
   type CalendarEntry,
 } from '../data/calendar'
-import { useSavedDiaries } from '../data/diaries'
+import { AuthUserContext } from '../data/authUser'
+import { useCompletedDiaries } from '../data/diaryEntries'
 import { inSharedTaskCategory, useSharedTasks } from '../data/sharedTasks'
 import { taskListHref } from '../data/taskPeriods'
 import { saveTodoDetails, sortTodosByDueDate, useTodoMutation, useTodos } from '../data/todos'
@@ -133,10 +134,11 @@ function SharedWeek({ days, entries, renderDay, onEvent, onMore }: {
 }
 
 export function CalendarPage({ shared = false }: { shared?: boolean }) {
+  const userId = useContext(AuthUserContext)?.id
   const [isShared, setIsShared] = useState(shared)
   const todoQuery = useTodos(!isShared, { live: true })
   const sharedQuery = useSharedTasks(true, true)
-  const savedDiaries = useSavedDiaries(!isShared)
+  const savedDiaries = useCompletedDiaries(!isShared)
   const { isPending: isSavingTodo, run: runTodoMutation } = useTodoMutation()
   const [month, setMonth] = useState(calendarToday)
   const [selected, setSelected] = useState(+calendarToday)
@@ -177,8 +179,8 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
     const day = +new Date(`${diary.date}T00:00:00`)
     if (!Number.isFinite(day)) return []
 
-    const description = [diary.emotion, diary.gratitude].filter(Boolean).join('\n')
-    const title = diary.title || description.split('\n')[0] || '일기'
+    const description = [diary.emotion_diary, diary.gratitude_diary].filter(Boolean).join('\n')
+    const title = description.split('\n')[0] || '일기'
     return [{
       id: `diary-${diary.id}`,
       type: 'diary',
@@ -310,7 +312,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
     setConfirmationError('')
 
     void runTodoMutation(async () => {
-      const saved = await saveTodoDetails(id, fields)
+      const saved = await saveTodoDetails(userId, id, fields)
       todoQuery.updateData(rows => sortTodosByDueDate([...rows.filter(row => row.id !== id), saved]), [saved])
 
       if (saved.due_date) {

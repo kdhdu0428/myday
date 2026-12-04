@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { AuthUserContext } from './authUser'
+import { privateRequest } from './privateSession'
 import { supabase } from './supabase'
 
 type TodoListRow = {
@@ -40,12 +42,13 @@ export function sortTodosByDueDate(rows: TodoListRow[]) {
   return rows.sort((a, b) => (b.due_date ?? '').localeCompare(a.due_date ?? ''))
 }
 
-async function fetchTodos(signal: AbortSignal, deleted = false): Promise<TodoListRow[]> {
+async function fetchTodos(signal: AbortSignal, userId: string, deleted = false): Promise<TodoListRow[]> {
+  signal = privateRequest(userId, signal)
   const rows: TodoListRow[] = []
   let lastId: string | undefined
 
   while (!signal.aborted) {
-    const query = readTodos().select(listColumns).order('id').limit(500).abortSignal(signal)
+    const query = readTodos().select(listColumns).eq('user_id', userId).order('id').limit(500).abortSignal(signal)
     if (deleted) query.not('deleted_at', 'is', null)
     else query.is('deleted_at', null)
     const { data, error } = await (lastId ? query.gt('id', lastId) : query)
@@ -59,71 +62,82 @@ async function fetchTodos(signal: AbortSignal, deleted = false): Promise<TodoLis
   return sortTodosByDueDate(rows)
 }
 
-const fetchActiveTodos = (signal: AbortSignal) => fetchTodos(signal)
-const fetchDeletedTodos = (signal: AbortSignal) => fetchTodos(signal, true)
+const fetchActiveTodos = (signal: AbortSignal, userId: string) => fetchTodos(signal, userId)
+const fetchDeletedTodos = (signal: AbortSignal, userId: string) => fetchTodos(signal, userId, true)
 
-async function fetchTodo(signal: AbortSignal, id: string): Promise<Todo | null> {
+async function fetchTodo(signal: AbortSignal, userId: string, id: string): Promise<Todo | null> {
   if (!uuidPattern.test(id)) return null
 
   const { data, error } = await readTodos()
     .select(detailColumns)
     .eq('id', id)
+    .eq('user_id', userId)
     .is('deleted_at', null)
-    .abortSignal(signal)
+    .abortSignal(privateRequest(userId, signal))
     .maybeSingle()
 
   if (error) throw error
   return data
 }
 
-async function updateTodo(id: string, values: Partial<Omit<Todo, 'id'>>, previousCompleted?: boolean) {
-  const query = readTodos().update(values).eq('id', id).is('deleted_at', null)
+async function updateTodo(userId: string | undefined, id: string, values: Partial<Omit<Todo, 'id'>>, previousCompleted?: boolean) {
+  const signal = privateRequest(userId)
+  const query = readTodos().update(values).eq('id', id).eq('user_id', userId).is('deleted_at', null)
   if (previousCompleted !== undefined) query.eq('is_completed', previousCompleted)
 
-  const { data, error } = await query.select(detailColumns).maybeSingle()
+  const { data, error } = await query.select(detailColumns).abortSignal(signal).maybeSingle()
+  signal.throwIfAborted()
   if (error) throw error
   if (!data) throw new Error('할 일이 변경되었거나 수정할 권한이 없어요. 화면을 새로고침해 주세요.')
   notifyTodosChanged()
   return data
 }
 
-export function saveTodoDetails(id: string, form: FormData) {
+export function saveTodoDetails(userId: string | undefined, id: string, form: FormData) {
   const title = String(form.get('title') ?? '').trim()
   if (!title) throw new Error('제목을 입력해 주세요.')
 
-  return updateTodo(id, {
+  return updateTodo(userId, id, {
     title,
     due_date: String(form.get('date') ?? '') || null,
     description: String(form.get('description') ?? '').trim() || null,
   })
 }
 
-export function toggleTodoCompletion(id: string, completed: boolean) {
-  return updateTodo(id, {
+export function toggleTodoCompletion(userId: string | undefined, id: string, completed: boolean) {
+  return updateTodo(userId, id, {
     is_completed: !completed,
     completed_at: completed ? null : new Date().toISOString(),
   }, completed)
 }
 
-export async function deleteStoredTodo(id: string) {
+export async function deleteStoredTodo(userId: string | undefined, id: string) {
+  const signal = privateRequest(userId)
   const { data, error } = await readTodos()
     .update({ deleted_at: new Date().toISOString() })
     .eq('id', id)
+    .eq('user_id', userId)
     .is('deleted_at', null)
     .select('id')
+    .abortSignal(signal)
     .maybeSingle()
+  signal.throwIfAborted()
   if (error) throw error
   if (!data) throw new Error('할 일이 이미 삭제되었거나 삭제할 권한이 없어요.')
   notifyTodosChanged()
 }
 
-export async function restoreStoredTodo(id: string): Promise<TodoListRow> {
+export async function restoreStoredTodo(userId: string | undefined, id: string): Promise<TodoListRow> {
+  const signal = privateRequest(userId)
   const { data, error } = await readTodos()
     .update({ deleted_at: null })
     .eq('id', id)
+    .eq('user_id', userId)
     .not('deleted_at', 'is', null)
     .select(listColumns)
+    .abortSignal(signal)
     .maybeSingle()
+  signal.throwIfAborted()
   if (error) throw error
   if (!data) throw new Error('할 일이 이미 복원되었거나 복원할 권한이 없어요.')
   notifyTodosChanged()
@@ -142,6 +156,7 @@ export function useTodoMutation() {
     try {
       await action()
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
       const denied = typeof error === 'object' && error !== null &&
         'code' in error && error.code === '42501'
       showError(denied
@@ -157,22 +172,23 @@ export function useTodoMutation() {
 }
 
 function useTodoQuery<T>(
-  fetchData: (signal: AbortSignal, id: string) => Promise<T>,
+  fetchData: (signal: AbortSignal, userId: string, id: string) => Promise<T>,
   id = '',
   enabled = true,
   live = false,
 ) {
+  const userId = useContext(AuthUserContext)?.id
   const [state, setState] = useState<LoadState<T>>({ status: 'loading' })
   const [revision, setRevision] = useState(0)
   const isFetching = useRef(false)
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || !userId) return
     const controller = new AbortController()
     const { signal } = controller
     isFetching.current = true
 
-    fetchData(signal, id).then(
+    fetchData(signal, userId, id).then(
       (data) => {
         if (!signal.aborted) setState({ status: 'ready', data })
       },
@@ -193,7 +209,7 @@ function useTodoQuery<T>(
       controller.abort()
       isFetching.current = false
     }
-  }, [enabled, fetchData, id, revision])
+  }, [enabled, fetchData, id, revision, userId])
 
   useEffect(() => {
     if (!enabled) return

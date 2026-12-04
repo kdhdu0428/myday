@@ -1,0 +1,51 @@
+.header-signed-in nav { margin-inline-start: auto; }
+
+.header-user {
+  position: relative;
+  min-width: 0;
+  max-width: 10rem;
+}
+
+.header-user summary.menu-item {
+  display: block;
+  padding: .55rem .9rem;
+  border-radius: .65rem;
+  background: #f0e8fa;
+  color: #644397;
+  text-align: center;
+  cursor: pointer;
+  list-style: none;
+}
+
+.header-user summary::-webkit-details-marker { display: none; }
+
+.header-user summary span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-user summary.menu-item:hover,
+.header-user[open] summary.menu-item {
+  background: #eae0f5;
+}
+
+.header-user-panel {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: calc(100% + .35rem);
+  inset-inline-end: 0;
+  display: grid;
+  gap: .5rem;
+  width: min(16rem, calc(100vw - 2rem));
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+}
+
+.header-user-panel button { cursor: pointer; }
+.header-user-error { color: #934964; }
+
+@media (max-width: 43rem) {
+  .header-signed-in nav { order: 1; }
+}

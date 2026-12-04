@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
+import { useContext, useRef, useState } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
-import { sampleDate, type TaskCategory } from '../data/home'
+import { AuthUserContext } from '../data/authUser'
+import type { TaskCategory } from '../data/home'
 import { inSharedTaskCategory, sharedTaskCategories, useSharedTasks } from '../data/sharedTasks'
 import { getTaskPeriods, getTaskWeek, isDueInPeriod, taskListHref } from '../data/taskPeriods'
 import {
@@ -22,19 +23,6 @@ const taskPeriods = [
   { id: 'weekly', label: '주간' },
 ] as const
 
-function offsetSampleDate(days: number) {
-  const date = new Date(sampleDate)
-  date.setUTCDate(date.getUTCDate() + days)
-  return date.toISOString().slice(0, 10)
-}
-
-const weekStartOffset = -new Date(sampleDate).getUTCDay()
-const periodDates = {
-  today: [sampleDate, sampleDate],
-  tomorrow: [offsetSampleDate(1), offsetSampleDate(1)],
-  weekly: [offsetSampleDate(weekStartOffset), offsetSampleDate(weekStartOffset + 6)],
-} as const
-
 const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
   year: 'numeric',
   month: 'long',
@@ -46,12 +34,14 @@ export function TaskListPage({ category, selectedDate }: {
   category: TaskCategory | undefined
   selectedDate: string | null
 }) {
+  const userId = useContext(AuthUserContext)?.id
   const categoryId = category?.id
   const datePeriod = categoryId === 'today' || categoryId === 'tomorrow' || categoryId === 'weekly'
     ? categoryId
     : undefined
-  const usesSupabase = !categoryId || Boolean(datePeriod)
-  const showsSharedTasks = usesSupabase || categoryId === 'shared' || categoryId === 'projects'
+  const isPriority = categoryId === 'priority'
+  const usesSupabase = !categoryId || Boolean(datePeriod) || isPriority
+  const showsSharedTasks = !categoryId || Boolean(datePeriod) || categoryId === 'shared' || categoryId === 'projects'
   const sharedQuery = useSharedTasks(showsSharedTasks, true)
   const todoQuery = useTodos(usesSupabase, { live: true })
   const { isPending, run } = useTodoMutation()
@@ -65,16 +55,15 @@ export function TaskListPage({ category, selectedDate }: {
   const [showDeletedTasks, setShowDeletedTasks] = useState(false)
   const [restoreFeedback, setRestoreFeedback] = useState<{ message: string; isError: boolean } | null>(null)
   const deletedTodoQuery = useDeletedTodos(usesSupabase && showDeletedTasks)
-  const [savedNotes, setSavedNotes] = useState(getTaskNotes)
+  const [savedNotes, setSavedNotes] = useState(() => getTaskNotes(userId))
   const [notes, setNotes] = useState(savedNotes)
-  const isPriority = category?.id === 'priority'
   const [personalPeriods] = useState(() => getTaskPeriods(new Date()))
   const weekAnchor = datePeriod === 'today' || datePeriod === 'tomorrow'
     ? personalPeriods[datePeriod][0]
     : selectedDate
   const period = datePeriod === 'weekly' ? getTaskWeek(weekAnchor, personalPeriods.today[0])
     : datePeriod ? personalPeriods[datePeriod]
-    : isPriority ? periodDates[priorityPeriod] : undefined
+    : isPriority ? personalPeriods[priorityPeriod] : undefined
   const isInSelectedPeriod = ({ date }: { date: string | null }) =>
     !period || isDueInPeriod(date, period)
   const storedDeletedTasks = deletedTodoQuery.status === 'ready'
@@ -122,7 +111,7 @@ export function TaskListPage({ category, selectedDate }: {
     if (usesSupabase) {
       if (isPending || !window.confirm('이 할 일을 삭제할까요?')) return
       void run(async () => {
-        await deleteStoredTodo(id)
+        await deleteStoredTodo(userId, id)
         todoQuery.updateData(rows => rows.filter(row => row.id !== id))
         window.alert('할 일을 삭제했습니다.')
         window.location.assign('?view=tasks')
@@ -137,7 +126,7 @@ export function TaskListPage({ category, selectedDate }: {
   function changeCompletion(id: string, completed: boolean) {
     if (usesSupabase) {
       void run(async () => {
-        const updated = await toggleTodoCompletion(id, completed)
+        const updated = await toggleTodoCompletion(userId, id, completed)
         todoQuery.updateData(rows => rows.map(row => row.id === id
           ? { ...row, is_completed: updated.is_completed }
           : row))
@@ -154,7 +143,7 @@ export function TaskListPage({ category, selectedDate }: {
       if (isPending) return
       setRestoreFeedback(null)
       void run(async () => {
-        const restored = await restoreStoredTodo(id)
+        const restored = await restoreStoredTodo(userId, id)
         deletedTodoQuery.updateData(rows => rows.filter(row => row.id !== id))
         todoQuery.updateData(
           rows => sortTodosByDueDate([...rows.filter(row => row.id !== id), restored]),
@@ -170,12 +159,12 @@ export function TaskListPage({ category, selectedDate }: {
   }
 
   function saveNotes() {
-    saveTaskNotes(notes)
+    saveTaskNotes(userId, notes)
     setSavedNotes(notes)
   }
 
   function deleteNotes() {
-    deleteTaskNotes()
+    deleteTaskNotes(userId)
     setNotes('')
     setSavedNotes('')
   }

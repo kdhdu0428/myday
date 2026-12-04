@@ -17,6 +17,7 @@ export type SharedTask = {
   status: 'draft' | 'saved'
   created_at: string
   updated_at: string
+  deleted_at?: string | null
 }
 
 export function inSharedTaskCategory(task: SharedTask, category: SharedTaskCategory) {
@@ -29,14 +30,14 @@ type SharedTaskQuery =
   | { status: 'error'; message: string }
   | { status: 'ready'; rows: SharedTask[] }
 
-export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 0) {
+export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 0, deleted = false) {
   const [result, setResult] = useState<SharedTaskQuery>({ status: 'loading' })
 
   useEffect(() => {
     if (!enabled) return
-    const controller = new AbortController()
+    let controller = new AbortController()
 
-    async function load() {
+    async function load(signal: AbortSignal) {
       setResult({ status: 'loading' })
       if (!supabase) {
         setResult({ status: 'error', message: 'Supabase 연결 설정을 확인해 주세요.' })
@@ -45,33 +46,80 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
 
       const rows: SharedTask[] = []
       const pageSize = 500
+      let hasDeletionColumns = true
       try {
-        for (let offset = 0; !controller.signal.aborted; offset += pageSize) {
-          const query = supabase.from('shared_tasks')
-            .select('id,category,title,date,content,notes,status,created_at,updated_at')
+        for (let offset = 0; !signal.aborted;) {
+          const columns = 'id,category,title,date,content,notes,status,created_at,updated_at'
+          const table = supabase.from('shared_tasks')
+          const selection = hasDeletionColumns ? table.select(`${columns},deleted_at`) : table.select(columns)
+          const query = selection
             .order('updated_at', { ascending: false })
             .order('id')
             .range(offset, offset + pageSize - 1)
-            .abortSignal(controller.signal)
+            .abortSignal(signal)
+          if (hasDeletionColumns) query.eq('is_deleted', deleted)
           const { data, error } = await (savedOnly ? query.eq('status', 'saved') : query)
-          if (controller.signal.aborted) return
+          if (signal.aborted) return
+          if (error?.code === '42703' && hasDeletionColumns && offset === 0) {
+            if (deleted) {
+              setResult({ status: 'error', message: '삭제된 업무를 조회하려면 데이터베이스 설정을 완료해야 합니다.' })
+              return
+            }
+            hasDeletionColumns = false
+            continue
+          }
           if (error) throw error
           rows.push(...data)
           if (data.length < pageSize) {
             setResult({ status: 'ready', rows })
             return
           }
+          offset += pageSize
         }
       } catch {
-        if (!controller.signal.aborted) {
+        if (!signal.aborted) {
           setResult({ status: 'error', message: '공유 업무를 불러오지 못했습니다.' })
         }
       }
     }
 
-    void load()
-    return () => controller.abort()
-  }, [enabled, savedOnly, revision])
+    function reloadRestoredPage(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      controller.abort()
+      controller = new AbortController()
+      void load(controller.signal)
+    }
+
+    void load(controller.signal)
+    window.addEventListener('pageshow', reloadRestoredPage)
+    return () => {
+      controller.abort()
+      window.removeEventListener('pageshow', reloadRestoredPage)
+    }
+  }, [enabled, savedOnly, revision, deleted])
 
   return result
+}
+
+export async function setSharedTasksDeleted(ids: string[], deleted: boolean) {
+  const updated = new Set<string>()
+  if (!supabase) return { updated, schemaMissing: false }
+
+  const batchSize = 100
+  for (let offset = 0; offset < ids.length; offset += batchSize) {
+    try {
+      const { data, error } = await supabase.from('shared_tasks')
+        .update({ is_deleted: deleted })
+        .in('id', ids.slice(offset, offset + batchSize))
+        .eq('is_deleted', !deleted)
+        .select('id')
+      if (error?.code === '42703' || error?.code === 'PGRST204') {
+        return { updated, schemaMissing: true }
+      }
+      if (!error) data?.forEach(({ id }) => updated.add(id))
+    } catch {
+      // Leave unconfirmed rows available for retry.
+    }
+  }
+  return { updated, schemaMissing: false }
 }

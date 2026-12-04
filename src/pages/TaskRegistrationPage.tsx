@@ -1,7 +1,9 @@
-import { useState, type SubmitEvent } from 'react'
+import { useContext, useState, type SubmitEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { sampleDate } from '../data/home'
+import { AuthUserContext } from '../data/authUser'
+import { privateRequest } from '../data/privateSession'
 import { supabase } from '../data/supabase'
 import { addRegisteredTask } from '../data/taskList'
 import { notifyTodosChanged } from '../data/todos'
@@ -32,6 +34,7 @@ export function TaskRegistrationForm({ category, onRegistered, onCancel }: {
   onRegistered: () => void
   onCancel?: () => void
 }) {
+  const userId = useContext(AuthUserContext)?.id
   const [isSaving, setIsSaving] = useState(false)
 
   async function registerTask(event: SubmitEvent<HTMLFormElement>) {
@@ -61,14 +64,18 @@ export function TaskRegistrationForm({ category, onRegistered, onCancel }: {
 
     setIsSaving(true)
     try {
+      const signal = privateRequest(userId)
       const { error } = await supabase.from('todos').insert({
+        user_id: userId,
         title,
         due_date: date || null,
         description: details || null,
-      })
+      }).abortSignal(signal)
 
+      signal.throwIfAborted()
       if (error) throw error
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
       const isPermissionDenied = typeof error === 'object' && error !== null &&
         'code' in error && error.code === '42501'
 

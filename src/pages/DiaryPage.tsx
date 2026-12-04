@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+import { useContext, useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
+import { AuthUserContext } from '../data/authUser'
 import { diaryDateKey, moods } from '../data/diaries'
-import { diaryWeatherOptions, fetchDiaryEntries, fetchDiaryEntry, persistDiaryEntry, removeDiaryEntry, type DiaryEntry, type DiaryWeather } from '../data/diaryEntries'
+import { diaryWeatherOptions, fetchDiaryEntries, fetchDiaryEntry, persistDiaryEntry, removeDiaryEntry, type DiaryEntry, type DiaryStatus, type DiaryWeather } from '../data/diaryEntries'
 import { sampleWeather, weatherIcons } from '../data/home'
 import './BrowsePages.css'
 import './DiaryPage.css'
@@ -20,6 +21,7 @@ function isValidDate(value: string) {
 }
 
 export function DiaryPage() {
+  const userId = useContext(AuthUserContext)?.id
   const [today] = useState(() => diaryDateKey(new Date()))
   const [lookupDate, setLookupDate] = useState(today)
   const [showDateError, setShowDateError] = useState(false)
@@ -35,7 +37,7 @@ export function DiaryPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [viewedEntry, setViewedEntry] = useState<DiaryEntry | null | undefined>()
   const viewing = selectedId !== null
-  const [pending, setPending] = useState<'save' | 'delete' | null>(null)
+  const [pending, setPending] = useState<DiaryStatus | 'delete' | null>(null)
   const mutationLocked = useRef(false)
   const [storageError, setStorageError] = useState('')
   const datePicker = useRef<HTMLInputElement>(null)
@@ -52,8 +54,9 @@ export function DiaryPage() {
   }, [editingEntry, viewedEntry])
 
   useEffect(() => {
+    if (!userId) return
     const request = new AbortController()
-    fetchDiaryEntries(query.date, request.signal).then(
+    fetchDiaryEntries(userId, query.date, request.signal).then(
       (entries) => {
         if (request.signal.aborted) return
         setSavedDiaries(entries)
@@ -62,17 +65,17 @@ export function DiaryPage() {
       () => { if (!request.signal.aborted) setSavedDiaries(null) },
     )
     return () => request.abort()
-  }, [query])
+  }, [query, userId])
 
   useEffect(() => {
-    if (!selectedId) return
+    if (!selectedId || !userId) return
     const request = new AbortController()
-    fetchDiaryEntry(selectedId, request.signal).then(
+    fetchDiaryEntry(userId, selectedId, request.signal).then(
       (entry) => { if (!request.signal.aborted) setViewedEntry(entry) },
       () => { if (!request.signal.aborted) setViewedEntry(null) },
     )
     return () => request.abort()
-  }, [selectedId])
+  }, [selectedId, userId])
 
   function selectEntry(id: string | null) {
     setViewedEntry(undefined)
@@ -105,8 +108,8 @@ export function DiaryPage() {
     setEntryDate(date)
   }
 
-  async function saveDiary() {
-    if (viewing || mutationLocked.current || !hasDiaryText) return
+  async function saveDiary(status: DiaryStatus) {
+    if (viewing || mutationLocked.current || (status === 'completed' && !hasDiaryText)) return
     if (!validEntryDate) {
       setShowEntryDateError(true)
       entryDateInput.current?.focus()
@@ -118,20 +121,21 @@ export function DiaryPage() {
     }
 
     mutationLocked.current = true
-    setPending('save')
+    setPending(status)
     setStorageError('')
     try {
-      await persistDiaryEntry({
+      await persistDiaryEntry(userId, {
         date: entryDate,
         weather: weather || null,
         emotion_diary: emotion.trim(),
         gratitude_diary: gratitude.trim(),
-      }, editingId)
+      }, editingId, status)
       clearEditor()
       setShowDateError(false)
       loadDate(query.date === null ? null : entryDate)
-      window.alert(editingId === null ? '일기를 저장했습니다.' : '수정한 일기를 저장했습니다.')
-    } catch {
+      window.alert(status === 'draft' ? '일기를 임시저장했습니다.' : editingId === null ? '일기를 저장했습니다.' : '수정한 일기를 저장했습니다.')
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
       setStorageError('일기를 저장할 수 없습니다. 입력한 내용은 그대로 유지됩니다.')
     } finally {
       mutationLocked.current = false
@@ -167,10 +171,12 @@ export function DiaryPage() {
     setPending('delete')
     setStorageError('')
     try {
-      await removeDiaryEntry(id)
+      await removeDiaryEntry(userId, id)
+      if (id === selectedId) selectEntry(null)
       if (id === editingId) clearEditor()
       setQuery((current) => ({ date: current.date }))
-    } catch {
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
       setStorageError('일기를 삭제할 수 없습니다. 다시 시도해 주세요.')
     } finally {
       mutationLocked.current = false
@@ -310,9 +316,11 @@ export function DiaryPage() {
           <div className="diary-actions-right">
             <button type="button" className="more-button diary-cancel" disabled={(!viewing && editingId === null) || pending !== null}
               onClick={() => viewing ? selectEntry(null) : clearEditor()}>{viewing ? '닫기' : '취소'}</button>
-            <button type="button" className="more-button diary-draft" disabled>임시저장</button>
-            <button type="button" className="more-button diary-save" disabled={viewing || !hasDiaryText || pending !== null} onClick={saveDiary}>
-              {pending === 'save' ? '저장 중…' : editingId === null ? '저장' : '수정 저장'}
+            <button type="button" className="more-button diary-draft" disabled={viewing || pending !== null}
+              onClick={() => void saveDiary('draft')}>{pending === 'draft' ? '임시저장 중…' : '임시저장'}</button>
+            <button type="button" className="more-button diary-save" disabled={viewing || !hasDiaryText || pending !== null}
+              onClick={() => void saveDiary('completed')}>
+              {pending === 'completed' ? '저장 중…' : editingId === null ? '저장' : '수정 저장'}
             </button>
           </div>
         </div>
@@ -338,6 +346,7 @@ export function DiaryPage() {
                     }}>
                       <time dateTime={entry.date}>{dateFormatter.format(new Date(entry.date))}</time>
                       <span className="diary-archive-preview">{entry.emotion_diary || entry.gratitude_diary}</span>
+                      {entry.status === 'draft' && <small>임시저장</small>}
                     </summary>
                     {entry.weather && <p>날씨 {entry.weather}</p>}
                     {entry.emotion_diary && <div><h3>감정 일기</h3><p>{entry.emotion_diary}</p></div>}

@@ -21,16 +21,16 @@ const registrationKey = 'my-day.registered-tasks'
 const deletedTasksKey = 'my-day.deleted-sample-tasks'
 const taskNotesKey = 'my-day.task-notes'
 
-export function getTaskNotes(): string {
-  return sessionStorage.getItem(taskNotesKey) ?? ''
+export function getTaskNotes(userId: string | undefined): string {
+  return userId ? sessionStorage.getItem(`${taskNotesKey}:${userId}`) ?? '' : ''
 }
 
-export function saveTaskNotes(notes: string) {
-  sessionStorage.setItem(taskNotesKey, notes)
+export function saveTaskNotes(userId: string | undefined, notes: string) {
+  if (userId) sessionStorage.setItem(`${taskNotesKey}:${userId}`, notes)
 }
 
-export function deleteTaskNotes() {
-  sessionStorage.removeItem(taskNotesKey)
+export function deleteTaskNotes(userId: string | undefined) {
+  if (userId) sessionStorage.removeItem(`${taskNotesKey}:${userId}`)
 }
 
 export function getRegisteredTasks(): TaskListItem[] {

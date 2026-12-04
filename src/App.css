@@ -215,3 +215,50 @@ progress::-moz-progress-bar { background: #4d9771; border-radius: 1rem; }
 }
 .task-summary-link { color: inherit; text-decoration: none; }
 .task-summary-link:hover { text-decoration: underline; }
+
+/* Home dashboard */
+.dashboard { padding-block: clamp(1rem, 3vw, 2.25rem); }
+.dashboard .overview {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: clamp(1.5rem, 4vw, 2.65rem);
+  border-radius: 1.5rem;
+  background: #194c36;
+  color: white;
+}
+.dashboard .day-card h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); margin: .25rem 0 1.2rem; }
+.dashboard .day-card time { color: #e1eddf; }
+.home-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.home-actions a {
+  padding: .6rem .95rem;
+  border: 1px solid #b6cbbd;
+  border-radius: .6rem;
+  font-weight: 700;
+  color: white;
+  text-decoration: none;
+}
+.home-actions a:first-child { background: white; color: #194c36; }
+.home-actions a:focus-visible { outline: 3px solid #ffdb81; outline-offset: 3px; }
+.dashboard .weather-card { background: #f3f4d9; color: #39482e; border: 0; padding: 1.15rem; box-shadow: none; }
+.dashboard .weather-card h2, .dashboard .weather-condition { color: #39482e; }
+.dashboard .summaries { margin-bottom: 1.5rem; }
+.dashboard .summary-card, .dashboard .task-category-card { border-color: #dde5dd; box-shadow: none; }
+.dashboard .task-category-card {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  align-content: center;
+  gap: .7rem;
+  background: white;
+  padding: 1rem;
+}
+.dashboard .task-category-card:hover { border-color: var(--category-accent); }
+.dashboard .task-category-card small { grid-column: 2 / -1; }
+.dashboard .task-category-card .icon-box { background: var(--category-highlight); margin: 0; }
+.dashboard .task-category-count { color: #194c36; }
+@media (max-width: 43rem) {
+  .dashboard .overview { grid-template-columns: 1fr; }
+  .dashboard .weather-card { justify-content: space-between; }
+}
+@media (max-width: 30rem) {
+  .dashboard .task-category-grid { grid-template-columns: 1fr; }
+}

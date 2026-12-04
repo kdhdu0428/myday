@@ -53,7 +53,11 @@ export function TasksCard({ total, completed, isLoading, error }: {
   )
 }
 
-export function DiaryCard({ entries }: { entries: readonly DiaryEntry[] }) {
+export function DiaryCard({ entries, isLoading, hasError }: {
+  entries: readonly DiaryEntry[]
+  isLoading: boolean
+  hasError: boolean
+}) {
   const recentEntries = [...entries]
     .sort((first, second) => second.date.localeCompare(first.date))
     .slice(0, 2)
@@ -61,7 +65,11 @@ export function DiaryCard({ entries }: { entries: readonly DiaryEntry[] }) {
   return (
     <section className="card summary-card" aria-labelledby="diary-title">
       <SummaryHeader section="diary" />
-      {recentEntries.length === 0 ? (
+      {isLoading ? (
+        <p className="empty-message" role="status">일기를 불러오는 중이에요.</p>
+      ) : hasError ? (
+        <p className="empty-message" role="alert">일기를 불러오지 못했어요.</p>
+      ) : recentEntries.length === 0 ? (
         <p className="empty-message">아직 작성한 일기가 없어요.</p>
       ) : (
         <ul className="diary-list">

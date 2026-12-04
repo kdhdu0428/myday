@@ -3,7 +3,8 @@ import { Header } from './components/Header'
 import { Icon } from './components/Icon'
 import { DiaryCard, TasksCard } from './components/SummaryCards'
 import { TaskCategoryCards } from './components/TaskCategoryCards'
-import { diaryEntries, sampleWeather, weatherIcons } from './data/home'
+import { sampleWeather, weatherIcons } from './data/home'
+import { useCompletedDiaries } from './data/diaryEntries'
 import { inSharedTaskCategory, useSharedTasks } from './data/sharedTasks'
 import { getTaskPeriods, isDueInPeriod } from './data/taskPeriods'
 import { useTodos } from './data/todos'
@@ -17,6 +18,7 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
 function App() {
   const weatherIcon = weatherIcons[sampleWeather.condition]
   const query = useTodos(true)
+  const diaries = useCompletedDiaries()
   const sharedQuery = useSharedTasks(true, true)
   const todos = query.status === 'ready' ? query.data : null
   const [periods] = useState(() => getTaskPeriods(new Date()))
@@ -36,11 +38,14 @@ function App() {
       <Header />
       <main className="shell dashboard">
         <div className="overview">
-          <section className="card day-card" aria-labelledby="day-title">
-            <span className="icon-box pink"><Icon name="calendar" /></span>
-            <div className="day-heading">
-              <h1 id="day-title">오늘의 하루</h1>
+          <section className="day-card" aria-labelledby="day-title">
+            <div className="home-intro">
               <time dateTime={today}>{dateFormatter.format(new Date(today))}</time>
+              <h1 id="day-title">오늘의 하루</h1>
+              <div className="home-actions">
+                <a href="?view=task-register">＋ 할 일 추가</a>
+                <a href="?view=diary">일기 쓰기</a>
+              </div>
             </div>
           </section>
           <section className="card weather-card" aria-labelledby="weather-title">
@@ -50,12 +55,11 @@ function App() {
                 <p className="temperature">{sampleWeather.temperature}°C</p>
                 <p className="weather-condition">{sampleWeather.condition}</p>
               </div>
+              <small>예시 날씨</small>
             </div>
             <span className="weather-icon" data-icon={weatherIcon}><Icon name={weatherIcon} /></span>
           </section>
         </div>
-        <TaskCategoryCards counts={{ ...personalCounts, ...sharedCounts }}
-          sharedStatus={sharedQuery.status} />
         <div className="summaries">
           <TasksCard
             total={todos?.length ?? 0}
@@ -63,8 +67,15 @@ function App() {
             isLoading={query.status === 'loading'}
             error={query.status === 'error' ? query.message : undefined}
           />
-          <DiaryCard entries={diaryEntries} />
+          <DiaryCard entries={diaries?.map(entry => ({
+            id: entry.id,
+            date: entry.date,
+            title: '일기',
+            body: entry.emotion_diary || entry.gratitude_diary || '',
+          })) ?? []} isLoading={diaries === undefined} hasError={diaries === null} />
         </div>
+        <TaskCategoryCards counts={{ ...personalCounts, ...sharedCounts }}
+          sharedStatus={sharedQuery.status} />
       </main>
     </>
   )

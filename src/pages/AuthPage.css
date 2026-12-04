@@ -1,0 +1,128 @@
+.auth-page {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+}
+
+.auth-main {
+  display: grid;
+  place-items: center;
+  padding-block: clamp(1.5rem, 5vw, 4rem);
+}
+
+.auth-card { width: min(100%, 29rem); }
+
+.auth-card h1 {
+  margin-bottom: 1.5rem;
+  color: #634586;
+  text-align: center;
+  font-size: 1.5rem;
+}
+
+.auth-form, .auth-form label, .auth-actions { display: grid; }
+.auth-form { gap: 1.15rem; }
+
+.auth-recovery {
+  color: #5d5867;
+  font-size: .8rem;
+  text-align: right;
+}
+
+.auth-form label {
+  min-width: 0;
+  gap: .4rem;
+  font-weight: 650;
+}
+
+.auth-login-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem .8rem;
+}
+
+.auth-form .auth-remember {
+  display: flex;
+  align-items: center;
+  color: #5d5867;
+  font-size: .8rem;
+  font-weight: 400;
+}
+
+.auth-remember input {
+  margin: 0;
+  accent-color: #634586;
+}
+
+.auth-recovery { margin-inline-start: auto; }
+
+.auth-form input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  padding: .65rem .8rem;
+  border: 1px solid #e6dfe9;
+  border-radius: .75rem;
+  background: #fbf9f7;
+  box-shadow: 0 .12rem .35rem #352c490c;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.auth-form :is(input, a, button):focus-visible {
+  outline: 2px solid #8a68b2;
+  outline-offset: 2px;
+}
+
+.auth-form input[aria-invalid="true"] { border-color: #934964; }
+
+.auth-field-error {
+  color: #934964;
+  font-size: .85rem;
+  font-weight: 400;
+}
+
+.auth-nickname {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .6rem;
+}
+
+.auth-nickname .auth-field-error { grid-column: 1 / -1; }
+
+.auth-nickname-notice {
+  grid-column: 1 / -1;
+  color: #5d5867;
+  font-size: .85rem;
+}
+
+.auth-nickname-notice:empty { display: none; }
+
+.auth-actions { gap: .6rem; }
+.auth-form .more-button { padding-block: .65rem; }
+.auth-form button { cursor: pointer; }
+
+.auth-notice {
+  color: #5d5867;
+  font-size: .85rem;
+  text-align: center;
+}
+
+.auth-notice:empty { display: none; }
+
+.auth-form .auth-nickname-check {
+  border: 1px solid #e6dfe9;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.auth-form .auth-switch {
+  background: #fbf9f7;
+  color: #5d5867;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+}
