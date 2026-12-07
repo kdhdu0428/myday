@@ -8,7 +8,10 @@ export function TaskCategoryCards({ counts, sharedStatus }: {
 }) {
   return (
     <section className="task-categories" aria-labelledby="task-categories-title">
-      <h2 id="task-categories-title">분류별 할 일</h2>
+      <div className="task-categories-heading">
+        <h2 id="task-categories-title">분류별 할 일</h2>
+        <a className="home-action" href="?view=task-register">＋ 할 일 추가</a>
+      </div>
       <div className="task-category-grid">
         {taskCategories.map(({ id, title, icon, tone }) => (
           <a

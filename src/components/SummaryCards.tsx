@@ -13,11 +13,12 @@ function SummaryHeader({ section }: { section: 'tasks' | 'diary' }) {
 
   return (
     <div className="summary-header">
-      <div className="summary-title">
+      <div className={`summary-title summary-title-${section}`}>
         <span className={`icon-box ${section}`}><Icon name={section} /></span>
         <h2 id={`${section}-title`}>
           {section === 'tasks' ? <a className="task-summary-link" href={href}>{title}</a> : title}
         </h2>
+        {section === 'diary' && <a className="home-action" href={href}>일기 쓰기</a>}
       </div>
       <a href={href} className={`more-button more-button-${section}`} aria-label={`${title} 더보기`}>
         더보기

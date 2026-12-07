@@ -226,19 +226,28 @@ progress::-moz-progress-bar { background: #4d9771; border-radius: 1rem; }
   background: #194c36;
   color: white;
 }
+.dashboard .overview + .task-categories { padding-top: 1cm; }
+.dashboard .task-categories + .summaries { padding-top: 1cm; }
 .dashboard .day-card h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); margin: .25rem 0 1.2rem; }
 .dashboard .day-card time { color: #e1eddf; }
-.home-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
-.home-actions a {
+.summary-title-diary { flex-wrap: wrap; }
+.home-action {
   padding: .6rem .95rem;
   border: 1px solid #b6cbbd;
   border-radius: .6rem;
   font-weight: 700;
-  color: white;
+  background: white;
+  color: #194c36;
   text-decoration: none;
+  white-space: nowrap;
 }
-.home-actions a:first-child { background: white; color: #194c36; }
-.home-actions a:focus-visible { outline: 3px solid #ffdb81; outline-offset: 3px; }
+.home-action:focus-visible { outline: 3px solid #194c36; outline-offset: 3px; }
+.summary-title-diary .home-action {
+  padding: .45rem .75rem;
+  font-size: .9rem;
+  color: #000;
+  border-color: #d8c6eb;
+}
 .dashboard .weather-card { background: #f3f4d9; color: #39482e; border: 0; padding: 1.15rem; box-shadow: none; }
 .dashboard .weather-card h2, .dashboard .weather-condition { color: #39482e; }
 .dashboard .summaries { margin-bottom: 1.5rem; }
@@ -252,6 +261,11 @@ progress::-moz-progress-bar { background: #4d9771; border-radius: 1rem; }
   padding: 1rem;
 }
 .dashboard .task-category-card:hover { border-color: var(--category-accent); }
+@media (hover: hover) {
+  .dashboard .task-category-card:hover {
+    background-color: color-mix(in srgb, var(--category-surface) 70%, white);
+  }
+}
 .dashboard .task-category-card small { grid-column: 2 / -1; }
 .dashboard .task-category-card .icon-box { background: var(--category-highlight); margin: 0; }
 .dashboard .task-category-count { color: #194c36; }

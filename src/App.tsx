@@ -42,10 +42,6 @@ function App() {
             <div className="home-intro">
               <time dateTime={today}>{dateFormatter.format(new Date(today))}</time>
               <h1 id="day-title">오늘의 하루</h1>
-              <div className="home-actions">
-                <a href="?view=task-register">＋ 할 일 추가</a>
-                <a href="?view=diary">일기 쓰기</a>
-              </div>
             </div>
           </section>
           <section className="card weather-card" aria-labelledby="weather-title">
@@ -60,6 +56,8 @@ function App() {
             <span className="weather-icon" data-icon={weatherIcon}><Icon name={weatherIcon} /></span>
           </section>
         </div>
+        <TaskCategoryCards counts={{ ...personalCounts, ...sharedCounts }}
+          sharedStatus={sharedQuery.status} />
         <div className="summaries">
           <TasksCard
             total={todos?.length ?? 0}
@@ -74,8 +72,6 @@ function App() {
             body: entry.emotion_diary || entry.gratitude_diary || '',
           })) ?? []} isLoading={diaries === undefined} hasError={diaries === null} />
         </div>
-        <TaskCategoryCards counts={{ ...personalCounts, ...sharedCounts }}
-          sharedStatus={sharedQuery.status} />
       </main>
     </>
   )

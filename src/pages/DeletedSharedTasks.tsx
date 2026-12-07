@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { inSharedTaskCategory, setSharedTasksDeleted, sharedTaskCategories, useSharedTasks, type SharedTask } from '../data/sharedTasks'
 import { supabase } from '../data/supabase'
+import { SharedTaskActors } from './SharedTaskActors'
 
 type Props = {
   revision: number
@@ -162,6 +163,9 @@ export function DeletedSharedTasks({ revision, disabled, open, onOpenChange, onP
           </div>
           {query.status === 'loading' && <p role="status">삭제된 업무를 불러오는 중입니다.</p>}
           {query.status === 'error' && <p role="alert">{query.message}</p>}
+          {query.status === 'ready' && !query.hasActorColumns && (
+            <p role="status">삭제한 사람의 닉네임을 표시하려면 공유 업무 데이터베이스 설정을 업데이트해야 합니다.</p>
+          )}
           {query.status === 'ready' && (
             <div className="share-deletion-groups">
               {categories.map((category) => {
@@ -178,6 +182,7 @@ export function DeletedSharedTasks({ revision, disabled, open, onOpenChange, onP
                                 checked={selectedIds.has(row.id)} disabled={disabled}
                                 onChange={(event) => select(row.id, event.currentTarget.checked)} />
                               <strong>{row.title}</strong>
+                              <SharedTaskActors task={row} deleted />
                             </div>
                             <p>날짜 {row.date ? <time dateTime={row.date}>{row.date}</time> : '미지정'}</p>
                             <p className="share-list-details">상세내용 {row.content || '없음'}</p>

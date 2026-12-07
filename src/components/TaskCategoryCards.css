@@ -1,7 +1,19 @@
 .task-categories { margin-bottom: 1.25rem; }
 
-.task-categories h2 {
+.task-categories-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
   margin-bottom: .75rem;
+}
+
+.task-categories-heading .home-action {
+  margin-inline-start: auto;
+  border-color: rgb(0 0 0 / 25%);
+}
+
+.task-categories h2 {
   font-size: 1.15rem;
   letter-spacing: -.035em;
 }

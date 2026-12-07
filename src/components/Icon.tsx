@@ -1,11 +1,27 @@
 const shapes = {
+  search: <><circle cx="10.5" cy="10.5" r="5.5" /><path d="m15 15 5 5" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   chevronRight: <path d="m9 6 6 6-6 6" />,
-  clover: <>
-    <path d="M12 11C5 11 2 9 3 6c.5-1.5 2-2 3.5-1.5C6 3 7 2 8.5 2 11 2 12 6 12 11Z" />
-    <path d="M12 11c0-5 1-9 3.5-9C17 2 18 3 17.5 4.5 19 4 20.5 4.5 21 6c1 3-2 5-9 5Z" />
-    <path d="M12 11c-7 0-10 2-9 5 .5 1.5 2 2 3.5 1.5C6 19 7 20 8.5 20c2.5 0 3.5-4 3.5-9Z" />
-    <path d="M12 11c7 0 10 2 9 5-.5 1.5-2 2-3.5 1.5C18 19 17 20 15.5 20c-2.5 0-3.5-4-3.5-9Zm0 0c1 5 1 9-1 11" />
+  edit: <><path d="m14 6 4 4M4 20l1-5L16 4a2.8 2.8 0 0 1 4 4L9 19Z" /></>,
+  userPlus: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m4-14v6m-3-3h6" /></>,
+  trash: <><path d="M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6" /></>,
+  pageTurn: <>
+    <defs>
+      <linearGradient id="brand-notebook-rainbow" gradientUnits="userSpaceOnUse" x1="5" y1="2" x2="20" y2="21">
+        <stop offset="0%" stopColor="#db3346" />
+        <stop offset="17%" stopColor="#e86b26" />
+        <stop offset="33%" stopColor="#e5ad13" />
+        <stop offset="50%" stopColor="#339c59" />
+        <stop offset="67%" stopColor="#2386cb" />
+        <stop offset="83%" stopColor="#5149bc" />
+        <stop offset="100%" stopColor="#923fb0" />
+      </linearGradient>
+    </defs>
+    <g stroke="url(#brand-notebook-rainbow)">
+      <rect x="5" y="7" width="14" height="14" rx="2" />
+      <path d="M5 9c0-3 2-5 4-7h13c-2.2 2-3 4-3 7" />
+      <path d="M9 7v2m6-2v2m-6 4h6m-6 4h4" />
+    </g>
   </>,
   home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" /><path d="M9 21v-7h6v7" /></>,
   tasks: <><rect x="4" y="4" width="16" height="17" rx="3" /><path d="M9 3h6M8 13l3 3 5-6" /></>,

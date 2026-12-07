@@ -30,10 +30,11 @@
 
 .calendar-button:disabled { cursor: default; }
 .calendar-heading {
-  display: grid;
-  grid-template-rows: auto minmax(2.3rem, auto);
-  justify-items: start;
-  gap: 1.15rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.15rem;
 }
 .calendar-page a.calendar-button { text-decoration: none; }
 .calendar-page a.calendar-button:focus-visible { outline: 2px solid var(--calendar-green); outline-offset: 2px; }
@@ -43,17 +44,13 @@
 
 .calendar-switch { display: flex; gap: .375rem; }
 .calendar-view-switch {
-  justify-self: end;
   justify-content: flex-end;
   align-items: center;
   flex-wrap: wrap;
-  margin-block-start: -1.75rem;
+  margin-inline-start: auto;
   gap: .375rem .5rem;
 }
 .calendar-view-separator { color: var(--calendar-muted); }
-@media (max-width: 26rem) {
-  .calendar-view-switch { margin-block-start: -.85rem; }
-}
 .calendar-switch .calendar-button[aria-pressed="true"] {
   background: #e6f5ed;
   border-color: #cce5d6;
@@ -122,7 +119,7 @@
 .calendar-legend, .calendar-records { list-style: none; padding: 0; margin: 0; }
 .calendar-legend, .calendar-shared-info { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .calendar-personal-toolbar .calendar-legend { justify-content: flex-end; margin-inline-start: auto; }
-.calendar-legend li, .calendar-shared-info > span { display: inline-flex; align-items: center; gap: .35rem; }
+.calendar-legend li, .calendar-members-button { display: inline-flex; align-items: center; gap: .35rem; }
 .calendar-legend, .calendar-shared-info { color: var(--calendar-muted); font-size: .825rem; }
 .calendar-day-dots { display: flex; gap: .2rem; }
 .calendar-dot { width: .42rem; height: .42rem; border-radius: 50%; background: var(--calendar-dot); }
@@ -221,15 +218,15 @@
 .calendar-editor-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .calendar-editor textarea { resize: vertical; }
 .calendar-editor [role="alert"], .calendar-save-dialog [role="alert"] { color: #9a4650; font-size: .875rem; }
-.calendar-save-dialog[open] {
+.calendar-dialog[open] {
   display: grid;
   gap: .75rem;
   width: min(26rem, calc(100% - 2rem));
   margin: auto;
   color: inherit;
 }
-.calendar-save-dialog::backdrop { background: #352c4966; }
-.calendar-save-dialog .calendar-footer { justify-content: flex-end; }
+.calendar-dialog::backdrop { background: #352c4966; }
+.calendar-dialog .calendar-footer { justify-content: flex-end; }
 .calendar-feedback { color: var(--calendar-green); font-size: .875rem; }
 .calendar-feedback:not(:empty) { margin-top: .6rem; }
 .calendar-footer .calendar-button:disabled { opacity: .55; }

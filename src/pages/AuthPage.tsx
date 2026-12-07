@@ -196,7 +196,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
                   <input type="checkbox" />
                   로그인상태유지
                 </label>
-                <p className="auth-recovery">아이디 찾기/비밀번호찾기</p>
+                <a className="auth-recovery" href="?view=reset-password">아이디/비밀번호 찾기</a>
               </div>
             )}
             {isSignup && (

@@ -18,6 +18,9 @@ export type SharedTask = {
   created_at: string
   updated_at: string
   deleted_at?: string | null
+  created_by_name?: string | null
+  updated_by_name?: string | null
+  deleted_by_name?: string | null
 }
 
 export function inSharedTaskCategory(task: SharedTask, category: SharedTaskCategory) {
@@ -28,7 +31,7 @@ export function inSharedTaskCategory(task: SharedTask, category: SharedTaskCateg
 type SharedTaskQuery =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; rows: SharedTask[] }
+  | { status: 'ready'; rows: SharedTask[]; hasActorColumns: boolean }
 
 export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 0, deleted = false) {
   const [result, setResult] = useState<SharedTaskQuery>({ status: 'loading' })
@@ -47,11 +50,14 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
       const rows: SharedTask[] = []
       const pageSize = 500
       let hasDeletionColumns = true
+      let hasActorColumns = true
       try {
         for (let offset = 0; !signal.aborted;) {
           const columns = 'id,category,title,date,content,notes,status,created_at,updated_at'
           const table = supabase.from('shared_tasks')
-          const selection = hasDeletionColumns ? table.select(`${columns},deleted_at`) : table.select(columns)
+          const selection = hasActorColumns
+            ? table.select(`${columns},deleted_at,created_by_name,updated_by_name,deleted_by_name`)
+            : hasDeletionColumns ? table.select(`${columns},deleted_at`) : table.select(columns)
           const query = selection
             .order('updated_at', { ascending: false })
             .order('id')
@@ -60,6 +66,10 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
           if (hasDeletionColumns) query.eq('is_deleted', deleted)
           const { data, error } = await (savedOnly ? query.eq('status', 'saved') : query)
           if (signal.aborted) return
+          if (error?.code === '42703' && hasActorColumns && offset === 0) {
+            hasActorColumns = false
+            continue
+          }
           if (error?.code === '42703' && hasDeletionColumns && offset === 0) {
             if (deleted) {
               setResult({ status: 'error', message: '삭제된 업무를 조회하려면 데이터베이스 설정을 완료해야 합니다.' })
@@ -71,7 +81,7 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
           if (error) throw error
           rows.push(...data)
           if (data.length < pageSize) {
-            setResult({ status: 'ready', rows })
+            setResult({ status: 'ready', rows, hasActorColumns })
             return
           }
           offset += pageSize

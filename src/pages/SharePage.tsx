@@ -5,6 +5,7 @@ import { taskCategories } from '../data/home'
 import { inSharedTaskCategory, setSharedTasksDeleted, sharedTaskCategories, useSharedTasks, type SharedTask, type SharedTaskCategory } from '../data/sharedTasks'
 import { supabase } from '../data/supabase'
 import { DeletedSharedTasks } from './DeletedSharedTasks'
+import { SharedTaskActors } from './SharedTaskActors'
 import './BrowsePages.css'
 import './TaskRegistrationPage.css'
 import './TaskRegistrationDetailsPage.css'
@@ -231,7 +232,7 @@ export function SharePage() {
               <h1>공유</h1>
             </div>
             <div className="share-page-actions">
-              <a className="summary-title more-button" href="?view=shared-calendar">
+              <a className="summary-title more-button share-calendar-link" href="?view=shared-calendar">
                 <Icon name="calendar" />
                 공유캘린더
               </a>
@@ -241,10 +242,11 @@ export function SharePage() {
               </a>
             </div>
           </div>
-          <div className="share-page-actions share-header-save">
-            <span role="status">{isSaving ? '저장 중입니다.' : saveMessage}</span>
-            <button className="more-button" type="button" disabled={isMutating || Boolean(preview)} onClick={() => void saveItems('draft')}>임시저장</button>
-            <button className="more-button share-save" type="button" disabled={isMutating || Boolean(preview)} onClick={() => void saveItems('saved')}>저장</button>
+          <div className="share-page-actions share-header-group">
+              <a className="summary-title more-button" href="?view=share-groups">
+                <Icon name="users" />
+                그룹관리
+              </a>
           </div>
         </div>
 
@@ -293,10 +295,18 @@ export function SharePage() {
           <section className="card task-registration-card share-card share-list" data-tone="yellow" aria-labelledby="share-list">
             <div className="task-registration-heading share-card-heading">
               <h2 id="share-list">목록</h2>
-              <button className="more-button share-list-delete" type="button" disabled={isMutating || selectionCount === 0} onClick={() => void deleteSelectedItems()}>
-                삭제
-              </button>
+              <div className="share-page-actions share-list-actions">
+                <button className="more-button share-list-delete" type="button" disabled={isMutating || selectionCount === 0} onClick={() => void deleteSelectedItems()}>
+                  삭제
+                </button>
+                <button className="more-button share-save" type="button" disabled={isMutating || Boolean(preview)} onClick={() => void saveItems('saved')}>저장</button>
+              </div>
             </div>
+            {(isSaving || saveMessage) && (
+              <p className="task-registration-fields share-delete-status" role="status">
+                {isSaving ? '저장 중입니다.' : saveMessage}
+              </p>
+            )}
             <div className="task-registration-fields share-card-fields share-list-search" role="search" aria-label="업무조회">
               <label>제목 또는 업무 내용
                 <input type="search" value={keyword} onChange={(event) => {
@@ -319,6 +329,9 @@ export function SharePage() {
             <div className="task-registration-fields share-card-fields" aria-live="polite" aria-busy={query.status === 'loading' || isDeleting}>
               {query.status === 'loading' && <p role="status">공유 업무를 불러오는 중입니다.</p>}
               {query.status === 'error' && <p role="alert">{query.message}</p>}
+              {query.status === 'ready' && !query.hasActorColumns && (
+                <p role="status">닉네임을 표시하려면 공유 업무 데이터베이스 설정을 업데이트해야 합니다.</p>
+              )}
               {query.status === 'ready' && shareCards.map(({ id, title }) => {
                 const rows = visibleRows.filter((row) => inSharedTaskCategory(row, id))
                 return (
@@ -339,6 +352,7 @@ export function SharePage() {
                               <button type="button" className="more-button" disabled={isMutating}
                                 aria-pressed={preview?.row.id === row.id}
                                 onClick={() => setPreview({ row, category: id })}>{row.title}</button>
+                              <SharedTaskActors task={row} />
                             </div>
                             <p className="share-list-meta">
                               {row.status === 'draft' ? '임시저장' : '저장 완료'}
@@ -367,7 +381,8 @@ export function SharePage() {
                         <h3>{title}</h3>
                       </div>
                       <p className="share-list-meta">
-                        {category}
+                        <span>{category}</span>
+                        <span>{storedItems.current.get(id)?.status === 'saved' ? '저장 완료' : '임시저장'}</span>
                         {date && <time dateTime={date}>{date}</time>}
                       </p>
                       {details && <p className="share-list-details">{details}</p>}
@@ -398,10 +413,8 @@ export function SharePage() {
             </div>
           </section>
           <div className="share-page-actions share-footer-actions">
-            <span className="share-footer-status">{isSaving ? '저장 중입니다.' : saveMessage}</span>
             {preview && <button className="more-button" type="button" onClick={() => setPreview(null)}>조회 닫기</button>}
             <button className="more-button" type="button" disabled={isMutating || Boolean(preview)} onClick={() => void saveItems('draft')}>임시저장</button>
-            <button className="more-button share-save" type="button" disabled={isMutating || Boolean(preview)} onClick={() => void saveItems('saved')}>저장</button>
           </div>
         </div>
       </main>

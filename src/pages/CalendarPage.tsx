@@ -157,6 +157,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const [editorError, setEditorError] = useState('')
   const [confirmationError, setConfirmationError] = useState('')
   const saveConfirmation = useRef<HTMLDialogElement>(null)
+  const sharedMembersDialog = useRef<HTMLDialogElement>(null)
   const nextEntryId = useRef(0)
   const calendarKey = isShared ? calendarIndex + 1 : 0
   const todos: CalendarRecord[] = !isShared && todoQuery.status === 'ready'
@@ -446,16 +447,16 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
         <div className="summary-title">
           <span className="icon-box tasks"><Icon name="calendar" /></span>
           <h1>캘린더</h1>
+          {!isShared && <a className="calendar-button" href={taskListHref}>할 일</a>}
         </div>
-        {!isShared && <a className="calendar-button" href={taskListHref}>할 일</a>}
-      </div>
-      <div className="calendar-switch calendar-view-switch" role="group" aria-label="캘린더 전환">
-        <button type="button" className="calendar-button" data-view="personal"
-          aria-pressed={!isShared} onClick={() => switchCalendar(false)}>개인 캘린더</button>
-        <span className="calendar-view-separator" aria-hidden="true">/</span>
-        <button type="button" className="calendar-button" data-view="shared"
-          aria-pressed={isShared} onClick={() => switchCalendar(true)}>공유 캘린더</button>
-        {isShared && <a className="calendar-button" href="?view=share">공유 페이지 이동</a>}
+        <div className="calendar-switch calendar-view-switch" role="group" aria-label="캘린더 전환">
+          <button type="button" className="calendar-button" data-view="personal"
+            aria-pressed={!isShared} onClick={() => switchCalendar(false)}>개인 캘린더</button>
+          <span className="calendar-view-separator" aria-hidden="true">/</span>
+          <button type="button" className="calendar-button" data-view="shared"
+            aria-pressed={isShared} onClick={() => switchCalendar(true)}>공유 캘린더</button>
+          {isShared && <a className="calendar-button" href="?view=share">공유 페이지 이동</a>}
+        </div>
       </div>
 
       {isShared ? <section className="card calendar-card">
@@ -469,7 +470,10 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
         </div>
         <div className="calendar-shared-info">
           <Legend types={sharedTypes} />
-          <span><Icon name="users" /> 공유 멤버 {currentCalendar.members}명</span>
+          <button type="button" className="calendar-button calendar-members-button" aria-haspopup="dialog"
+            onClick={() => sharedMembersDialog.current?.showModal()}>
+            <Icon name="users" /> 공유 멤버 {currentCalendar.memberNames.length}명
+          </button>
         </div>
         <div className="calendar-scroll">
           <div className="calendar-month-grid calendar-shared-grid">
@@ -584,7 +588,18 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
         </div>
         <p className="calendar-feedback" role="status">{feedback}</p>
       </form>
-      {!isShared && <dialog ref={saveConfirmation} className="card calendar-card calendar-save-dialog"
+      {isShared && <dialog ref={sharedMembersDialog} className="card calendar-card calendar-dialog"
+        aria-labelledby="calendar-shared-members-title">
+        <h2 id="calendar-shared-members-title">{currentCalendar.name} 공유 멤버</h2>
+        {currentCalendar.memberNames.length > 0 ? (
+          <ul>{currentCalendar.memberNames.map(name => <li key={name}>{name}</li>)}</ul>
+        ) : <p>등록된 공유 멤버 이름이 없습니다.</p>}
+        <div className="calendar-footer">
+          <button type="button" className="calendar-button" autoFocus
+            onClick={() => sharedMembersDialog.current?.close()}>닫기</button>
+        </div>
+      </dialog>}
+      {!isShared && <dialog ref={saveConfirmation} className="card calendar-card calendar-dialog calendar-save-dialog"
         aria-labelledby="calendar-save-confirmation-title" aria-busy={isSavingTodo}
         onCancel={event => { if (isSavingTodo) event.preventDefault() }}>
         <h2 id="calendar-save-confirmation-title">저장하시겠습니까?</h2>

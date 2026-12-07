@@ -6,9 +6,12 @@ import { AuthUserContext } from './data/authUser'
 import { setPrivateSession } from './data/privateSession'
 import { supabase } from './data/supabase'
 import { AuthPage } from './pages/AuthPage'
+import { PasswordResetPage } from './pages/PasswordResetPage'
+import { RecoveryCodePage } from './pages/RecoveryCodePage'
 import { CalendarPage } from './pages/CalendarPage'
 import { DiaryPage } from './pages/DiaryPage'
 import { SharePage } from './pages/SharePage'
+import { ShareGroupsPage } from './pages/ShareGroupsPage'
 import { TaskListPage } from './pages/TaskListPage'
 import { TaskRegistrationPage } from './pages/TaskRegistrationPage'
 import { TaskRegistrationDetailsPage } from './pages/TaskRegistrationDetailsPage'
@@ -18,7 +21,9 @@ function getCurrentPage(params: URLSearchParams) {
     case null:
     case 'login': return <AuthPage mode="login" />
     case 'signup': return <AuthPage mode="signup" />
+    case 'recovery-code': return <RecoveryCodePage />
     case 'share': return <SharePage />
+    case 'share-groups': return <ShareGroupsPage />
     case 'tasks': return (
       <TaskListPage
         category={taskCategories.find(({ id }) => id === params.get('category'))}
@@ -42,7 +47,8 @@ export function SessionGate() {
   const latestSession = useRef(session)
   const params = new URLSearchParams(window.location.search)
   const view = params.get('view')
-  const isPublic = view === null || view === 'login' || view === 'signup'
+  const isPasswordReset = view === 'reset-password'
+  const isPublic = view === null || view === 'login' || view === 'signup' || isPasswordReset
   const needsLogin = session === null && !isPublic
 
   useEffect(() => {
@@ -73,7 +79,7 @@ export function SessionGate() {
 
   return (
     <AuthUserContext.Provider key={session?.user.id} value={session?.user ?? null}>
-      {getCurrentPage(params)}
+      {isPasswordReset ? <PasswordResetPage /> : getCurrentPage(params)}
     </AuthUserContext.Provider>
   )
 }

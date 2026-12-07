@@ -47,6 +47,6 @@ export const personalDiarySamples = [
 ]
 
 export const sharedCalendars = [
-  { name: '팀 캘린더', members: 5 },
-  { name: '스터디 캘린더', members: 3 },
+  { name: '팀 캘린더', memberNames: ['홍길동', '하니'] },
+  { name: '스터디 캘린더', memberNames: ['rlaekdbs', 'rkdekgp'] },
 ]
