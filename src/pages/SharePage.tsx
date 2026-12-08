@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { ShareGroupSelect } from '../components/ShareGroupSelect'
@@ -52,17 +52,25 @@ export function SharePage() {
   const [saveMessage, setSaveMessage] = useState('')
   const [deleteMessage, setDeleteMessage] = useState('')
   const [deletedTasksOpen, setDeletedTasksOpen] = useState(false)
-  const query = useSharedTasks(true, false, revision, false, false)
   const groupOptions = useShareGroupOptions()
   const groups = groupOptions.status === 'ready' ? groupOptions.groups : []
+  const groupIds = useMemo(() => groupOptions.status === 'ready'
+    ? groupOptions.groups.map(({ id }) => id)
+    : undefined, [groupOptions])
+  const canLoadTasks = Boolean(groupIds?.length)
+  const query = useSharedTasks(canLoadTasks, false, revision, false, false, groupIds)
   const searchText = keyword.trim().toLocaleLowerCase()
-  const databaseRows = query.status === 'ready' ? query.rows : []
+  const databaseRows = canLoadTasks && query.status === 'ready' ? query.rows : []
+  const matchesSearch = (title: string, content: string | null, date: string | null) =>
+    (!searchDate || date === searchDate) &&
+    (!searchText || title.toLocaleLowerCase().includes(searchText) || Boolean(content?.toLocaleLowerCase().includes(searchText)))
   const visibleRows = databaseRows.filter((row) =>
-    (!searchDate || row.date === searchDate) &&
-    (!searchText || [row.title, row.content].some((value) => value?.toLocaleLowerCase().includes(searchText))),
+    matchesSearch(row.title, row.content, row.date),
   )
-  const databaseIds = new Set(databaseRows.map(({ id }) => id))
-  const localItems = items.filter(({ storedId }) => !storedId || !databaseIds.has(storedId))
+  const localItems = items.filter(({ storedId, groupId, title, details, date }) =>
+    !storedId && groupIds?.includes(groupId) && matchesSearch(title, details, date),
+  )
+  const listLoading = groupOptions.status === 'loading' || (canLoadTasks && query.status === 'loading')
   const selectedRows = visibleRows.filter(({ id }) => selectedStoredIds.has(id))
   const selectedLocalItems = localItems.filter(({ id }) => selectedIds.has(id))
   const selectionCount = selectedRows.length + selectedLocalItems.length
@@ -321,12 +329,14 @@ export function SharePage() {
               <label>제목 또는 업무 내용
                 <input type="search" value={keyword} onChange={(event) => {
                   setKeyword(event.currentTarget.value)
+                  setSelectedIds(new Set())
                   setSelectedStoredIds(new Set())
                 }} />
               </label>
               <label>날짜
                 <input type="date" value={searchDate} onChange={(event) => {
                   setSearchDate(event.currentTarget.value)
+                  setSelectedIds(new Set())
                   setSelectedStoredIds(new Set())
                 }} />
               </label>
@@ -336,18 +346,20 @@ export function SharePage() {
                 {isDeleting ? '삭제 중입니다.' : deleteMessage}
               </p>
             )}
-            <div className="task-registration-fields share-card-fields" aria-live="polite" aria-busy={query.status === 'loading' || isDeleting}>
-              {query.status === 'loading' && <p role="status">공유 업무를 불러오는 중입니다.</p>}
-              {query.status === 'error' && <p role="alert">{query.message}</p>}
-              {query.status === 'ready' && !query.hasActorColumns && (
+            <div className="task-registration-fields share-card-fields" aria-live="polite" aria-busy={listLoading || isDeleting}>
+              {listLoading && <p role="status">공유 업무를 불러오는 중입니다.</p>}
+              {groupOptions.status === 'error' && <p role="alert">소속 그룹을 불러오지 못했습니다.</p>}
+              {groupIds?.length === 0 && <p className="share-list-empty">조회할 공유 업무가 없습니다.</p>}
+              {canLoadTasks && query.status === 'error' && <p role="alert">{query.message}</p>}
+              {canLoadTasks && query.status === 'ready' && !query.hasActorColumns && (
                 <p role="status">닉네임을 표시하려면 공유 업무 데이터베이스 설정을 업데이트해야 합니다.</p>
               )}
-              {query.status === 'ready' && shareCards.map(({ id, title }) => {
+              {canLoadTasks && query.status === 'ready' && shareCards.map(({ id, title }) => {
                 const rows = visibleRows.filter((row) => inSharedTaskCategory(row, id))
                 return (
                   <section key={id} aria-labelledby={`share-list-${id}`}>
                     <h3 id={`share-list-${id}`}>{title}</h3>
-                    {rows.length === 0 ? <p className="share-list-empty">조회 결과가 없습니다.</p> : (
+                    {rows.length === 0 ? <p className="share-list-empty">조회할 공유 업무가 없습니다.</p> : (
                       <ul className="share-list-items">
                         {rows.map((row) => (
                           <li key={row.id}>

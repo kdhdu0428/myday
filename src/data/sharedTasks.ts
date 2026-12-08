@@ -26,6 +26,8 @@ export type SharedTask = {
   group_name?: string | null
 }
 
+export type SharedTaskGroupUpdate = Pick<SharedTask, 'id' | 'group_id' | 'group_name' | 'updated_at'>
+
 export function inSharedTaskCategory(task: SharedTask, category: SharedTaskCategory) {
   const { code, label } = sharedTaskCategories[category]
   return task.category === code || task.category === label
@@ -56,10 +58,11 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
       let hasDeletionColumns = true
       let hasActorColumns = true
       let hasGroupColumns = true
+      let hasGroupName = includeGroupName
       try {
         for (let offset = 0; !signal.aborted;) {
           const baseColumns = 'id,category,title,date,content,notes,status,created_at,updated_at,user_id'
-          const groupColumns = includeGroupName ? ',group_id,group_name:shared_task_group_name' : ',group_id'
+          const groupColumns = hasGroupName ? ',group_id,group_name:shared_task_group_name' : ',group_id'
           const columns = hasGroupColumns ? baseColumns + groupColumns : baseColumns
           const table = supabase.from('shared_tasks')
           const selection = hasActorColumns
@@ -75,8 +78,12 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
           const { data, error } = await (savedOnly ? query.eq('status', 'saved') : query)
             .overrideTypes<SharedTask[], { merge: false }>()
           if (signal.aborted) return
-          if (error?.code === '42703' && hasGroupColumns && offset === 0 &&
-              /group_id|shared_task_group_name/.test(error.message)) {
+          if (offset === 0 && hasGroupName && error &&
+              (error.code === '42703' || error.code === '42501') && error.message.includes('shared_task_group_name')) {
+            hasGroupName = false
+            continue
+          }
+          if (error?.code === '42703' && hasGroupColumns && offset === 0 && error.message.includes('group_id')) {
             hasGroupColumns = false
             continue
           }
@@ -122,7 +129,17 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
     }
   }, [enabled, savedOnly, revision, deleted, includeGroupName, groupIds])
 
-  return result
+  function updateTaskGroup(task: SharedTaskGroupUpdate) {
+    setResult((previous) => {
+      if (previous.status !== 'ready') return previous
+      return {
+        ...previous,
+        rows: previous.rows.map((row) => row.id === task.id ? { ...row, ...task } : row),
+      }
+    })
+  }
+
+  return { ...result, updateTaskGroup }
 }
 
 export async function setSharedTasksDeleted(ids: string[], deleted: boolean) {

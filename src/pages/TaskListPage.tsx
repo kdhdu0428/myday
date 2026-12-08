@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { AuthUserContext } from '../data/authUser'
 import type { TaskCategory } from '../data/home'
 import { useShareGroupOptions } from '../data/shareGroups'
-import { inSharedTaskCategory, sharedTaskCategories, useSharedTasks, type SharedTask } from '../data/sharedTasks'
+import { inSharedTaskCategory, sharedTaskCategories, useSharedTasks, type SharedTask, type SharedTaskGroupUpdate } from '../data/sharedTasks'
 import { supabase } from '../data/supabase'
 import { getTaskPeriods, getTaskWeek, isDueInPeriod, taskListHref } from '../data/taskPeriods'
 import {
@@ -39,9 +39,9 @@ function SharedTaskGroupDialog({ task, userId, options, onSaved }: {
   task: SharedTask
   userId: string | undefined
   options: ReturnType<typeof useShareGroupOptions>
-  onSaved: () => void
+  onSaved: (task: SharedTaskGroupUpdate) => void
 }) {
-  const { id, title, group_id: groupId, user_id: ownerId } = task
+  const { id, title, group_id: groupId, group_name: groupName, user_id: ownerId } = task
   const dialog = useRef<HTMLDialogElement>(null)
   const saving = useRef(false)
   const [selectedGroupId, setSelectedGroupId] = useState('')
@@ -53,10 +53,10 @@ function SharedTaskGroupDialog({ task, userId, options, onSaved }: {
   const groupColor = currentGroup
     ? { '--task-group-hue': (groupIndex * 137.508 + 145) % 360 } as CSSProperties
     : undefined
-  const label = currentGroup ? currentGroup.name || '제목 없음'
-    : groupId ? '그룹 지정됨' : groupId === null ? '그룹 미지정' : '그룹 확인 불가'
+  const label = groupId === null ? '그룹 미지정' : groupName ?? '그룹명 확인 불가'
   const canEdit = Boolean(userId && userId === ownerId && groupId !== undefined)
-  const canSave = canEdit && groups.some(({ id }) => id === selectedGroupId)
+  const selectedGroup = groups.find(({ id }) => id === selectedGroupId)
+  const canSave = canEdit && Boolean(selectedGroup)
 
   function openDialog() {
     setSelectedGroupId(currentGroup?.id ?? '')
@@ -66,19 +66,19 @@ function SharedTaskGroupDialog({ task, userId, options, onSaved }: {
 
   async function saveGroup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!supabase || !canSave || !userId || groupId === undefined || saving.current) return
+    if (!supabase || !canEdit || !selectedGroup || !userId || groupId === undefined || saving.current) return
 
     saving.current = true
     setPending(true)
     setErrorMessage('')
     try {
       const update = supabase.from('shared_tasks')
-        .update({ group_id: selectedGroupId })
+        .update({ group_id: selectedGroup.id })
         .eq('id', id)
         .eq('user_id', userId)
         .eq('is_deleted', false)
       const { data, error } = await (groupId === null ? update.is('group_id', null) : update.eq('group_id', groupId))
-        .select('id')
+        .select('id,group_id,updated_at')
         .maybeSingle()
 
       if (error) {
@@ -93,7 +93,7 @@ function SharedTaskGroupDialog({ task, userId, options, onSaved }: {
       }
 
       dialog.current?.close()
-      onSaved()
+      onSaved({ ...data, group_name: selectedGroup.name || '제목 없음' })
     } catch {
       setErrorMessage('그룹을 저장하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.')
     } finally {
@@ -159,8 +159,7 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
   const groupIds = useMemo(() => showMyGroupTasks && groupOptions.status === 'ready'
     ? groupOptions.groups.map(({ id }) => id) : undefined, [showMyGroupTasks, groupOptions])
   const canLoadSharedTasks = showsSharedTasks && (!showMyGroupTasks || Boolean(groupIds?.length))
-  const [sharedRevision, setSharedRevision] = useState(0)
-  const sharedQuery = useSharedTasks(canLoadSharedTasks, !isSharedCategory, sharedRevision, false, !isSharedCategory, groupIds)
+  const sharedQuery = useSharedTasks(canLoadSharedTasks, !isSharedCategory, 0, false, true, groupIds)
   const todoQuery = useTodos(usesSupabase, { live: true })
   const { isPending, run } = useTodoMutation()
   const registrationDialog = useRef<HTMLDialogElement>(null)
@@ -503,7 +502,7 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
                                   {isSharedCategory && (
                                     <>
                                       <SharedTaskGroupDialog task={row} userId={userId} options={groupOptions}
-                                        onSaved={() => setSharedRevision((previous) => previous + 1)} />
+                                        onSaved={sharedQuery.updateTaskGroup} />
                                       <SharedTaskActors task={row} />
                                     </>
                                   )}
