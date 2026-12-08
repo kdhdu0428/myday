@@ -13,17 +13,59 @@
 
 .diary-edit-title { margin-top: .3rem; overflow-wrap: anywhere; }
 
+.diary-entry-date,
+.diary-lookup {
+  margin-block-start: 1.5rem;
+}
+
 .diary-weather {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
   gap: .55rem;
+  max-inline-size: 100%;
+  min-inline-size: 0;
   justify-self: end;
   grid-column: 3;
 }
 
 .diary-weather .weather-icon { width: 2.5rem; height: 2.5rem; }
 .diary-weather .weather-icon svg { width: 1.4rem; height: 1.4rem; }
+
+.diary-weather-row,
+.diary-weather-reading {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+
+.diary-weather-reading { min-inline-size: 0; }
+.diary-weather-reading .weather-icon,
+.diary-weather-reading strong { flex-shrink: 0; }
+.diary-weather-reading .weather-condition { overflow-wrap: anywhere; }
+.diary-weather-row select { flex-shrink: 0; max-inline-size: 100%; }
+
+.diary-weather-details {
+  display: grid;
+  justify-items: start;
+  gap: .25rem;
+  color: #655e69;
+  font-size: .875rem;
+}
+
+.diary-weather-details p { margin: 0; }
+
+.diary-weather-attribution {
+  display: grid;
+  grid-column: 1;
+  justify-self: start;
+  gap: .25rem;
+  max-inline-size: 17rem;
+  color: #655e69;
+  text-align: start;
+}
+
+.diary-weather-attribution small, .diary-weather-source { font-size: .75rem; }
+.diary-weather-source { color: #655e69; }
+.diary-weather-source a { color: inherit; }
 
 .diary-lookup {
   display: grid;
@@ -257,7 +299,9 @@
 @media (max-width: 42rem) {
   .diary-page-header { grid-template-columns: minmax(0, 1fr) auto; }
   .diary-weather { grid-column: 2; }
+  .diary-weather:has(.diary-weather-reading) { grid-column: 1 / -1; }
   .diary-entry-date { grid-column: 1 / -1; justify-self: center; }
+  .diary-weather-attribution + .diary-entry-date { grid-column: 2; justify-self: start; }
   .diary-lookup { grid-column: 1 / -1; justify-self: start; }
   .diary-editors { grid-template-columns: minmax(0, 1fr); }
   .diary-editor textarea { min-height: 10rem; }
@@ -266,5 +310,7 @@
 @media (max-width: 24rem) {
   .diary-page-header { grid-template-columns: minmax(0, 1fr); }
   .diary-weather { grid-column: 1; justify-self: start; }
+  .diary-weather-row { flex-wrap: wrap; }
+  .diary-weather-attribution + .diary-entry-date { grid-column: 1; }
   .diary-archive-entry { grid-template-columns: minmax(0, 1fr); }
 }

@@ -1,6 +1,7 @@
 import { Fragment, useContext, useState, type SubmitEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
+import { ImportantTaskCheckbox } from '../components/ImportantTaskCheckbox'
 import { AuthUserContext } from '../data/authUser'
 import { taskGroups } from '../data/taskCategorySamples'
 import { deleteStoredTodo, saveTodoDetails, toggleTodoCompletion, useTodo, useTodoMutation } from '../data/todos'
@@ -24,7 +25,7 @@ function StoredTaskDetails({ id }: { id: string }) {
     const fields = new FormData(event.currentTarget)
 
     void run(async () => {
-      const updated = await saveTodoDetails(userId, todo.id, fields)
+      const updated = await saveTodoDetails(userId, todo.id, fields, todo.is_important)
       query.updateData(() => updated)
       setIsEditing(false)
       window.alert('수정한 할 일을 저장했습니다.')
@@ -71,6 +72,7 @@ function StoredTaskDetails({ id }: { id: string }) {
                     상세내용
                     <textarea name="description" defaultValue={todo.description ?? ''} rows={5} readOnly={isPending} />
                   </label>
+                  <ImportantTaskCheckbox defaultChecked={todo.is_important} disabled={isPending} />
                 </Fragment>
               ) : <>
                 <label>제목<input value={todo.title} readOnly /></label>
@@ -83,6 +85,7 @@ function StoredTaskDetails({ id }: { id: string }) {
                   <textarea value={todo.description?.trim() ? todo.description : '상세 내용 없음'} rows={5} readOnly />
                 </label>
                 <label>완료 여부<input value={todo.is_completed ? '완료' : '미완료'} readOnly /></label>
+                {todo.is_important && <p className="important-task-star">★ 핵심 업무</p>}
                 <label>
                   완료 일시
                   <input value={todo.completed_at ? completedAtFormatter.format(new Date(todo.completed_at)) : '완료 일시 없음'} readOnly />

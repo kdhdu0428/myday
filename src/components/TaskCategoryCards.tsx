@@ -2,9 +2,11 @@ import { taskCategories, type TaskCategory } from '../data/home'
 import { Icon } from './Icon'
 import './TaskCategoryCards.css'
 
-export function TaskCategoryCards({ counts, sharedStatus }: {
+export function TaskCategoryCards({ counts, sharedStatus, priorityStatus, priorityError }: {
   counts: Partial<Record<TaskCategory['id'], number>>
   sharedStatus: 'loading' | 'error' | 'ready'
+  priorityStatus: 'loading' | 'error' | 'ready'
+  priorityError?: string
 }) {
   return (
     <section className="task-categories" aria-labelledby="task-categories-title">
@@ -28,6 +30,11 @@ export function TaskCategoryCards({ counts, sharedStatus }: {
             {(id === 'shared' || id === 'projects') && sharedStatus !== 'ready' && (
               <small role={sharedStatus === 'error' ? 'alert' : 'status'}>
                 {sharedStatus === 'loading' ? '불러오는 중' : '불러오지 못했습니다.'}
+              </small>
+            )}
+            {id === 'priority' && priorityStatus !== 'ready' && (
+              <small role={priorityStatus === 'error' ? 'alert' : 'status'}>
+                {priorityStatus === 'loading' ? '불러오는 중' : priorityError ?? '불러오지 못했습니다.'}
               </small>
             )}
           </a>

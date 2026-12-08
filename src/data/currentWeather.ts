@@ -9,6 +9,11 @@ export type CurrentWeather = {
 }
 
 let cached: { location: WeatherLocation; weather: CurrentWeather } | undefined
+const pending = new Map<string, {
+  controller: AbortController
+  promise: Promise<CurrentWeather>
+  consumers: number
+}>()
 
 export function getWeatherLocation(): Promise<WeatherLocation> {
   return new Promise((resolve, reject) => {
@@ -40,6 +45,51 @@ export async function fetchCurrentWeather(location: WeatherLocation, signal: Abo
   const previous = getCachedWeather(location)
   if (previous && Date.now() - previous.fetchedAt < WEATHER_REFRESH_MS) return previous
 
+  const key = `${location.latitude},${location.longitude}`
+  let request = pending.get(key)
+  if (!request) {
+    const controller = new AbortController()
+    const promise = requestCurrentWeather(location, controller.signal).finally(() => {
+      if (pending.get(key)?.controller === controller) pending.delete(key)
+    })
+    request = { controller, promise, consumers: 0 }
+    pending.set(key, request)
+  }
+
+  const sharedRequest = request
+  sharedRequest.consumers += 1
+  return new Promise<CurrentWeather>((resolve, reject) => {
+    function release() {
+      signal.removeEventListener('abort', abort)
+      sharedRequest.consumers -= 1
+    }
+
+    function abort() {
+      release()
+      if (sharedRequest.consumers === 0 && pending.get(key) === sharedRequest) {
+        pending.delete(key)
+        sharedRequest.controller.abort()
+      }
+      reject(signal.reason)
+    }
+
+    signal.addEventListener('abort', abort, { once: true })
+    sharedRequest.promise.then(
+      weather => {
+        if (signal.aborted) return
+        release()
+        resolve(weather)
+      },
+      error => {
+        if (signal.aborted) return
+        release()
+        reject(error)
+      },
+    )
+  })
+}
+
+async function requestCurrentWeather(location: WeatherLocation, signal: AbortSignal) {
   const params = new URLSearchParams({
     ...location,
     current: 'temperature_2m,weather_code',

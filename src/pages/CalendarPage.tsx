@@ -6,6 +6,7 @@ import {
   type CalendarEntry,
 } from '../data/calendar'
 import { AuthUserContext } from '../data/authUser'
+import { ImportantTaskCheckbox } from '../components/ImportantTaskCheckbox'
 import { useCompletedDiaries } from '../data/diaryEntries'
 import { inSharedTaskCategory, useSharedTasks } from '../data/sharedTasks'
 import { taskListHref } from '../data/taskPeriods'
@@ -21,8 +22,8 @@ const personalViewTypes: EntryTypes = {
   work: { ...sharedTypes.work, label: '공유 일정 및 업무', shared: true },
   project: { ...sharedTypes.project, label: '프로젝트 진행사항 정리', shared: true },
 }
-type ScheduleDraft = { id?: string; title: string; type: string; start: string; end: string; description?: string }
-type CalendarRecord = CalendarEntry & { completed?: boolean; description?: string | null; readOnly?: boolean }
+type ScheduleDraft = { id?: string; title: string; type: string; start: string; end: string; description?: string; important?: boolean }
+type CalendarRecord = CalendarEntry & { completed?: boolean; description?: string | null; readOnly?: boolean; important?: boolean }
 
 function inputDate(value: number) {
   const date = new Date(value)
@@ -172,6 +173,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
         start: day,
         end: day,
         completed: todo.is_completed,
+        important: todo.is_important,
         description: todo.description,
       }]
     })
@@ -238,6 +240,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
       start: inputDate(entry?.start ?? defaultStart),
       end: inputDate(entry?.end ?? (!isShared && inMonth ? end : defaultStart)),
       description: entry?.description ?? '',
+      important: entry?.important,
     })
     setActiveId(entry?.id ?? null)
     setEditorError('')
@@ -310,10 +313,13 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
     fields.set('title', editor.title)
     fields.set('date', editor.start)
     fields.set('description', editor.description ?? '')
+    const previousImportant = todoQuery.status === 'ready'
+      ? todoQuery.data.find((todo) => todo.id === id)?.is_important : undefined
+    if (editor.important ?? previousImportant) fields.set('is_important', 'on')
     setConfirmationError('')
 
     void runTodoMutation(async () => {
-      const saved = await saveTodoDetails(userId, id, fields)
+      const saved = await saveTodoDetails(userId, id, fields, previousImportant)
       todoQuery.updateData(rows => sortTodosByDueDate([...rows.filter(row => row.id !== id), saved]), [saved])
 
       if (saved.due_date) {
@@ -565,6 +571,9 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
                 <textarea rows={4} value={editor.description ?? ''}
                   onChange={event => setEditor({ ...editor, description: event.target.value })} />
               </label>
+              <ImportantTaskCheckbox checked={editor.important ?? (todoQuery.status === 'ready' &&
+                Boolean(todoQuery.data.find((todo) => todo.id === editor.id)?.is_important))}
+                onChange={(important) => setEditor({ ...editor, important })} />
             </>
           ) : <div className="calendar-editor-dates">
             <label>시작일

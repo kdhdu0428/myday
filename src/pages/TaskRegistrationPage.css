@@ -43,6 +43,21 @@
 
 .task-registration-details { grid-column: 1 / -1; }
 
+.important-task-checkbox,
+:is(.task-registration-fields, .calendar-editor) .important-task-checkbox {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  width: fit-content;
+  padding: .3rem .6rem;
+  border-radius: .55rem;
+  background: #fff6dd;
+}
+
+.important-task-checkbox input,
+:is(.task-registration-fields, .calendar-editor) .important-task-checkbox input { width: 1rem; height: 1rem; padding: 0; }
+.important-task-star { color: #a26b00; }
+
 .task-registration-actions {
   grid-column: 1 / -1;
   justify-self: end;

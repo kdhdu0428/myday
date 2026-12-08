@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { inSharedTaskCategory, setSharedTasksDeleted, sharedTaskCategories, useSharedTasks, type SharedTask } from '../data/sharedTasks'
+import { SharedTaskImportanceCheckbox } from '../components/SharedTaskImportanceCheckbox'
+import { inSharedTaskCategory, notifyImportantSharedTasksChanged, setSharedTasksDeleted, sharedTaskCategories, useSharedTasks, type SharedTask } from '../data/sharedTasks'
 import { supabase } from '../data/supabase'
 import { SharedTaskActors } from './SharedTaskActors'
 
@@ -7,6 +8,7 @@ type Props = {
   revision: number
   disabled: boolean
   open: boolean
+  groupIds?: string[]
   onOpenChange: (open: boolean) => void
   onPending: (pending: boolean) => void
   onChange: () => void
@@ -15,7 +17,7 @@ type Props = {
 const categories = ['shared', 'projects'] as const
 const deletionTime = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
 
-export function DeletedSharedTasks({ revision, disabled, open, onOpenChange, onPending, onChange }: Props) {
+export function DeletedSharedTasks({ revision, disabled, open, groupIds, onOpenChange, onPending, onChange }: Props) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [editing, setEditing] = useState<SharedTask | null>(null)
   const [message, setMessage] = useState('')
@@ -23,7 +25,7 @@ export function DeletedSharedTasks({ revision, disabled, open, onOpenChange, onP
   const pending = useRef(false)
   const permanentDeleteDialog = useRef<HTMLDialogElement>(null)
   const confirmedIds = useRef<string[]>([])
-  const query = useSharedTasks(open, false, revision + deleteRevision, true)
+  const query = useSharedTasks(open, false, revision + deleteRevision, true, false)
   const rows = query.status === 'ready' ? query.rows : []
   const selectedRows = rows.filter(({ id }) => selectedIds.has(id))
   const editingVisibleRow = editing !== null && rows.some(({ id }) => id === editing.id)
@@ -98,7 +100,10 @@ export function DeletedSharedTasks({ revision, disabled, open, onOpenChange, onP
       const { updated: restored, schemaMissing } = await setSharedTasksDeleted(selectedRows.map(({ id }) => id), false)
       const failed = selectedRows.length - restored.size
       setSelectedIds((previous) => new Set([...previous].filter((id) => !restored.has(id))))
-      if (restored.size > 0) onChange()
+      if (restored.size > 0) {
+        onChange()
+        notifyImportantSharedTasksChanged()
+      }
       const failureReason = schemaMissing
         ? 'Supabase에 삭제 내역 설정을 적용해야 합니다.'
         : '업무 상태 또는 연결 상태를 확인해 주세요.'
@@ -133,7 +138,7 @@ export function DeletedSharedTasks({ revision, disabled, open, onOpenChange, onP
         content: String(fields.get('content')).trim() || null,
         notes: String(fields.get('notes')).trim() || null,
       }).eq('id', row.id).eq('is_deleted', true).eq('updated_at', row.updated_at).select('id').maybeSingle()
-      if (error || !data) throw new Error()
+      if (error || !data) throw error ?? new Error()
       setEditing(null)
       setMessage('수정 내용을 저장했습니다.')
       onChange()
@@ -196,6 +201,10 @@ export function DeletedSharedTasks({ revision, disabled, open, onOpenChange, onP
                                 <label>날짜<input name="date" type="date" defaultValue={editing.date ?? ''} disabled={disabled} /></label>
                                 <label>상세내용<textarea name="content" defaultValue={editing.content ?? ''} disabled={disabled} /></label>
                                 <label>비고<textarea name="notes" defaultValue={editing.notes ?? ''} disabled={disabled} /></label>
+                                {editing.group_id && groupIds?.includes(editing.group_id) && (
+                                  <SharedTaskImportanceCheckbox task={row} disabled={disabled}
+                                    onSaved={query.updateTaskImportance} />
+                                )}
                                 <div className="share-page-actions">
                                   <button className="more-button share-save" disabled={disabled}>수정 저장</button>
                                   <button className="more-button" type="button" disabled={disabled} onClick={() => setEditing(null)}>취소</button>

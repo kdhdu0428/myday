@@ -1,10 +1,11 @@
 import { useContext, useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Header } from '../components/Header'
-import { Icon } from '../components/Icon'
+import { Icon, type IconName } from '../components/Icon'
 import { AuthUserContext } from '../data/authUser'
 import { diaryDateKey, moods } from '../data/diaries'
 import { diaryWeatherOptions, fetchDiaryEntries, fetchDiaryEntry, persistDiaryEntry, removeDiaryEntry, type DiaryEntry, type DiaryStatus, type DiaryWeather } from '../data/diaryEntries'
-import { sampleWeather, weatherIcons } from '../data/home'
+import { useCurrentWeather } from '../data/useCurrentWeather'
+import { getWeatherCondition } from '../data/weatherCodes'
 import './BrowsePages.css'
 import './DiaryPage.css'
 
@@ -12,6 +13,13 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
   dateStyle: 'full',
   timeZone: 'UTC',
 })
+
+const diaryWeatherByIcon: Partial<Record<IconName, DiaryWeather>> = {
+  sun: '맑음',
+  cloud: '흐림',
+  droplet: '비',
+  snow: '눈',
+}
 
 function isValidDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return false
@@ -29,7 +37,7 @@ export function DiaryPage() {
   const [showEntryDateError, setShowEntryDateError] = useState(false)
   const [emotion, setEmotion] = useState('')
   const [gratitude, setGratitude] = useState('')
-  const [weather, setWeather] = useState<DiaryWeather | ''>('')
+  const [selectedWeather, setSelectedWeather] = useState<DiaryWeather | '' | null>(null)
   const [editingEntry, setEditingEntry] = useState<DiaryEntry | null>(null)
   const editingId = editingEntry?.id ?? null
   const [query, setQuery] = useState<{ date: string | null }>({ date: null })
@@ -45,7 +53,12 @@ export function DiaryPage() {
   const heading = useRef<HTMLHeadingElement>(null)
   const validDate = isValidDate(lookupDate)
   const validEntryDate = isValidDate(entryDate)
-  const weatherIcon = weatherIcons[sampleWeather.condition]
+  const showCurrentWeather = !viewing && editingId === null && entryDate === today
+  const { state: currentWeatherState, latestWeather, retry } = useCurrentWeather(showCurrentWeather)
+  const currentWeather = currentWeatherState.status === 'ready' ? currentWeatherState.weather : undefined
+  const currentCondition = currentWeather && getWeatherCondition(currentWeather.code)
+  const automaticIcon = showCurrentWeather && latestWeather ? getWeatherCondition(latestWeather.code).icon : undefined
+  const weather = selectedWeather ?? (automaticIcon && diaryWeatherByIcon[automaticIcon]) ?? ''
   const hasDiaryText = Boolean(emotion.trim() && gratitude.trim())
   const headingDate = viewedEntry?.date ?? (editingEntry ? (validEntryDate ? entryDate : editingEntry.date) : today)
 
@@ -149,7 +162,7 @@ export function DiaryPage() {
     setEntryDate(entry.date)
     setEmotion(entry.emotion_diary ?? '')
     setGratitude(entry.gratitude_diary ?? '')
-    setWeather(entry.weather ?? '')
+    setSelectedWeather(entry.weather ?? '')
     setShowEntryDateError(false)
     setStorageError('')
   }
@@ -159,7 +172,7 @@ export function DiaryPage() {
     setEntryDate(diaryDateKey(new Date()))
     setEmotion('')
     setGratitude('')
-    setWeather('')
+    setSelectedWeather(null)
     setShowEntryDateError(false)
     setStorageError('')
   }
@@ -196,21 +209,46 @@ export function DiaryPage() {
               {(!viewing || viewedEntry) && <time dateTime={headingDate}>{dateFormatter.format(new Date(headingDate))}</time>}
             </div>
           </div>
-          <div className="diary-weather" aria-label="오늘의 날씨">
-            {!viewing && (
-              <>
-                <span className="weather-icon" data-icon={weatherIcon}><Icon name={weatherIcon} /></span>
-                <span className="weather-condition">{sampleWeather.condition}</span>
-                <strong>{sampleWeather.temperature}°C</strong>
-              </>
+          <div className="diary-weather" role="group" aria-label="날씨">
+            <div className="diary-weather-row">
+              {showCurrentWeather && currentWeather && currentCondition && (
+                <div className="diary-weather-reading" role="status">
+                  <span className="weather-icon" data-icon={currentCondition.icon}><Icon name={currentCondition.icon} /></span>
+                  <span className="weather-condition">{currentCondition.label}</span>
+                  <strong>{Math.round(currentWeather.temperature)}°C</strong>
+                </div>
+              )}
+              <select aria-label={viewing ? '기록한 날씨' : '일기에 기록할 날씨'}
+                value={viewing ? viewedEntry?.weather ?? '' : weather} disabled={viewing || pending !== null}
+                onChange={(event) => setSelectedWeather(event.target.value as DiaryWeather | '')}>
+                <option value="">{viewing ? '기록된 날씨 없음' : '날씨 선택 안 함'}</option>
+                {diaryWeatherOptions.map((option) => <option key={option}>{option}</option>)}
+              </select>
+            </div>
+            {showCurrentWeather && currentWeather && currentCondition && (
+              <small className="diary-weather-source">
+                날씨 데이터 <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a>
+                {' · '}<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>
+                {' · '}기온 반올림
+              </small>
             )}
-            <select aria-label={viewing ? '기록한 날씨' : '일기에 기록할 날씨'}
-              value={viewing ? viewedEntry?.weather ?? '' : weather} disabled={viewing || pending !== null}
-              onChange={(event) => setWeather(event.target.value as DiaryWeather | '')}>
-              <option value="">{viewing ? '기록된 날씨 없음' : '날씨 선택 안 함'}</option>
-              {diaryWeatherOptions.map((option) => <option key={option}>{option}</option>)}
-            </select>
+            {showCurrentWeather && (
+              <div className="diary-weather-details">
+                {currentWeatherState.status === 'loading' && <p role="status">현재 날씨를 확인하고 있습니다.</p>}
+                {currentWeatherState.status === 'error' && <p role="status">{currentWeatherState.message}</p>}
+                {(currentWeatherState.status === 'consent' || currentWeatherState.status === 'error') && (
+                  <button type="button" className="more-button" onClick={retry}>
+                    {currentWeatherState.status === 'consent' ? '현재 위치로 날씨 보기' : '다시 시도'}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
+          {showCurrentWeather && (
+            <div className="diary-weather-attribution">
+              <small>날씨 조회 시 소수점 둘째 자리로 반올림한 위치 좌표가 Open-Meteo에 전달됩니다.</small>
+            </div>
+          )}
           <div className="diary-entry-date">
             <label htmlFor="diary-entry-date">일기 날짜</label>
             <input

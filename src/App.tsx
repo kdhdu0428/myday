@@ -5,7 +5,7 @@ import { DiaryCard, TasksCard } from './components/SummaryCards'
 import { TaskCategoryCards } from './components/TaskCategoryCards'
 import { WeatherCard } from './components/WeatherCard'
 import { useCompletedDiaries } from './data/diaryEntries'
-import { inSharedTaskCategory, useSharedTasks } from './data/sharedTasks'
+import { inSharedTaskCategory, useImportantSharedTasks, useSharedTasks } from './data/sharedTasks'
 import { getTaskPeriods, isDueInPeriod } from './data/taskPeriods'
 import { useTodos } from './data/todos'
 import './App.css'
@@ -16,9 +16,11 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
 })
 
 function App() {
-  const query = useTodos(true)
+  const query = useTodos(true, { live: true })
+  const importantTodoQuery = useTodos(true, { live: true, importantOnly: true })
   const diaries = useCompletedDiaries()
   const sharedQuery = useSharedTasks(true, true)
+  const importantSharedQuery = useImportantSharedTasks(true)
   const todos = query.status === 'ready' ? query.data : null
   const [periods] = useState(() => getTaskPeriods(new Date()))
   const [today] = periods.today
@@ -31,6 +33,14 @@ function App() {
     shared: sharedQuery.rows.filter(row => inSharedTaskCategory(row, 'shared')).length,
     projects: sharedQuery.rows.filter(row => inSharedTaskCategory(row, 'projects')).length,
   } : {}
+
+  const priority = importantTodoQuery.status === 'ready' && importantSharedQuery.status === 'ready'
+    ? importantTodoQuery.data.length + importantSharedQuery.rows.length
+    : undefined
+  const priorityError = importantTodoQuery.status === 'error' ? importantTodoQuery.message
+    : importantSharedQuery.status === 'error' ? importantSharedQuery.message : undefined
+  const priorityStatus = priorityError ? 'error'
+    : priority === undefined ? 'loading' : 'ready'
 
   return (
     <>
@@ -45,8 +55,9 @@ function App() {
           </section>
           <WeatherCard />
         </div>
-        <TaskCategoryCards counts={{ ...personalCounts, ...sharedCounts }}
-          sharedStatus={sharedQuery.status} />
+        <TaskCategoryCards counts={{ ...personalCounts, ...sharedCounts, priority }}
+          sharedStatus={sharedQuery.status} priorityStatus={priorityStatus}
+          priorityError={priorityError} />
         <div className="summaries">
           <TasksCard
             total={todos?.length ?? 0}

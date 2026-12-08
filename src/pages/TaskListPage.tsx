@@ -1,17 +1,19 @@
 import { useContext, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
+import { ImportantTaskCheckbox } from '../components/ImportantTaskCheckbox'
+import { SharedTaskImportanceCheckbox } from '../components/SharedTaskImportanceCheckbox'
 import { AuthUserContext } from '../data/authUser'
 import type { TaskCategory } from '../data/home'
 import { useShareGroupOptions } from '../data/shareGroups'
-import { inSharedTaskCategory, sharedTaskCategories, useSharedTasks, type SharedTask, type SharedTaskGroupUpdate } from '../data/sharedTasks'
+import { inSharedTaskCategory, sharedTaskCategories, useImportantSharedTasks, useSharedTasks, type SharedTask, type SharedTaskGroupUpdate } from '../data/sharedTasks'
 import { supabase } from '../data/supabase'
 import { getTaskPeriods, getTaskWeek, isDueInPeriod, taskListHref } from '../data/taskPeriods'
 import {
   deleteTask, deleteTaskNotes, getDeletedTasks, getTaskList, getTaskNotes, restoreTask, saveTaskNotes,
 } from '../data/taskList'
 import {
-  deleteStoredTodo, restoreStoredTodo, sortTodosByDueDate, toggleTodoCompletion,
+  deleteStoredTodo, restoreStoredTodo, setTodoImportance, sortTodosByDueDate, toggleTodoCompletion,
   useDeletedTodos, useTodoMutation, useTodos,
 } from '../data/todos'
 import { TaskRegistrationForm } from './TaskRegistrationPage'
@@ -152,19 +154,21 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
     : undefined
   const isPriority = categoryId === 'priority'
   const usesSupabase = !categoryId || Boolean(datePeriod) || isPriority
-  const showsSharedTasks = !categoryId || Boolean(datePeriod) || categoryId === 'shared' || categoryId === 'projects'
+  const showsSharedTasks = !categoryId || Boolean(datePeriod) || isPriority || categoryId === 'shared' || categoryId === 'projects'
   const isSharedCategory = categoryId === 'shared'
   const showMyGroupTasks = isSharedCategory && onlyMyGroups
   const groupOptions = useShareGroupOptions(isSharedCategory)
   const groupIds = useMemo(() => showMyGroupTasks && groupOptions.status === 'ready'
     ? groupOptions.groups.map(({ id }) => id) : undefined, [showMyGroupTasks, groupOptions])
   const canLoadSharedTasks = showsSharedTasks && (!showMyGroupTasks || Boolean(groupIds?.length))
-  const sharedQuery = useSharedTasks(canLoadSharedTasks, !isSharedCategory, 0, false, true, groupIds)
-  const todoQuery = useTodos(usesSupabase, { live: true })
+  const regularSharedQuery = useSharedTasks(canLoadSharedTasks && !isPriority, !isSharedCategory, 0, false, true, groupIds)
+  const importantSharedQuery = useImportantSharedTasks(isPriority && Boolean(userId))
+  const sharedQuery = isPriority ? importantSharedQuery : regularSharedQuery
+  const todoQuery = useTodos(usesSupabase, { live: true, importantOnly: isPriority })
   const { isPending, run } = useTodoMutation()
   const registrationDialog = useRef<HTMLDialogElement>(null)
   const [selectedStatus, setSelectedStatus] = useState<(typeof statuses)[number]>('전체')
-  const [priorityPeriod, setPriorityPeriod] = useState<(typeof taskPeriods)[number]['id']>('today')
+  const [priorityPeriod, setPriorityPeriod] = useState<'all' | (typeof taskPeriods)[number]['id']>('all')
   const [hideDeleteButtons, setHideDeleteButtons] = useState(false)
   const [completionById, setCompletionById] = useState<Record<string, boolean>>({})
   const [remainingTasks, setRemainingTasks] = useState(() => usesSupabase ? [] : getTaskList(categoryId))
@@ -180,11 +184,12 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
     : selectedDate
   const period = datePeriod === 'weekly' ? getTaskWeek(weekAnchor, personalPeriods.today[0])
     : datePeriod ? personalPeriods[datePeriod]
-    : isPriority ? personalPeriods[priorityPeriod] : undefined
+    : isPriority && priorityPeriod !== 'all' ? personalPeriods[priorityPeriod] : undefined
   const isInSelectedPeriod = ({ date }: { date: string | null }) =>
     !period || isDueInPeriod(date, period)
   const storedDeletedTasks = deletedTodoQuery.status === 'ready'
-    ? deletedTodoQuery.data.map(todo => ({ id: todo.id, title: todo.title, date: todo.due_date }))
+    ? deletedTodoQuery.data.filter(todo => !isPriority || todo.is_important)
+      .map(todo => ({ id: todo.id, title: todo.title, date: todo.due_date }))
     : []
   const visibleDeletedTasks = (usesSupabase ? storedDeletedTasks : deletedTasks).filter((task) =>
     isInSelectedPeriod(task) && (categoryId !== 'projects' || ('category' in task && task.category === 'projects')),
@@ -193,15 +198,17 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
   const deletedLoadError = usesSupabase && deletedTodoQuery.status === 'error' ? deletedTodoQuery.message : null
   const localTasks = remainingTasks.map((task) => ({
     ...task,
+    important: false,
     completed: completionById[task.id] ?? task.completed,
     progress: task.completed ? 0 : task.progress,
   }))
-  const storedTasks = todoQuery.status === 'ready' ? todoQuery.data.map((todo) => ({
+  const storedTasks = todoQuery.status === 'ready' ? todoQuery.data.filter(todo => !isPriority || todo.is_important).map((todo) => ({
     id: todo.id,
     title: todo.title,
     date: todo.due_date,
     details: todo.description,
     completed: todo.is_completed,
+    important: Boolean(todo.is_important),
     progress: 0,
   })) : []
   const tasks = (usesSupabase ? storedTasks : localTasks).filter((task) =>
@@ -209,7 +216,7 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
   )
   const sharedRows = sharedQuery.status === 'ready'
     ? sharedQuery.rows.filter(({ date }) => isInSelectedPeriod({ date }) &&
-        (period || !selectedDate || date === selectedDate))
+        (isPriority || period || !selectedDate || date === selectedDate))
     : []
   const isLoading = usesSupabase && todoQuery.status === 'loading'
   const loadError = usesSupabase && todoQuery.status === 'error' ? todoQuery.message : null
@@ -253,6 +260,15 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
     }
 
     setCompletionById(previous => ({ ...previous, [id]: !completed }))
+  }
+
+  function changeImportance(id: string, important: boolean) {
+    void run(async () => {
+      const updated = await setTodoImportance(userId, id, important)
+      todoQuery.updateData(rows => rows.map(row => row.id === id
+        ? { ...row, is_important: updated.is_important }
+        : row))
+    })
   }
 
   function recoverTask(id: string) {
@@ -331,6 +347,8 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
           )}
           {isPriority ? (
             <div className="task-category-nav" role="group" aria-label="핵심 업무 목록 기간">
+              <button type="button" className="more-button" aria-pressed={priorityPeriod === 'all'}
+                onClick={() => setPriorityPeriod('all')}>전체 기간</button>
               {taskPeriods.map(({ id, label }) => (
                 <button key={id} type="button" className="more-button" aria-pressed={priorityPeriod === id}
                   onClick={() => setPriorityPeriod(id)}>
@@ -364,7 +382,8 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
         {categoryId !== 'shared' && <section className="card" aria-label={showDeletedTasks ? '삭제한 할 일' : '등록된 할 일'}
           aria-busy={showDeletedTasks ? isDeletedLoading : isLoading}>
           <div className="task-list-toolbar">
-            <div className="task-filters" role="group" aria-label="완료 상태 필터" hidden={showDeletedTasks}>
+            {isPriority && !showDeletedTasks && <h2 className="task-priority-section-title">개인 할 일</h2>}
+            <div className="task-filters" role="group" aria-label={isPriority ? '개인 할 일 완료 상태 필터' : '완료 상태 필터'} hidden={showDeletedTasks}>
               {statuses.map((status) => (
                 <button type="button" key={status} aria-pressed={selectedStatus === status}
                   onClick={() => setSelectedStatus(status)}>
@@ -419,13 +438,14 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
               <span className="icon-box tasks"><Icon name="tasks" /></span>
               {loadError ? <p role="alert">{loadError}</p> : (
                 <p role="status">{isLoading ? '할 일을 불러오는 중이에요.' :
-                  tasks.length === 0 ? (datePeriod ? '선택한 기간에 할 일이 없어요.' : '등록된 할 일이 없어요.') :
+                  tasks.length === 0 ? (isPriority ? '핵심 개인 할 일이 없어요.' :
+                    datePeriod ? '선택한 기간에 할 일이 없어요.' : '등록된 할 일이 없어요.') :
                   `${selectedStatus} 항목이 없어요.`}</p>
               )}
             </div>
           ) : (
             <ul className="task-list">
-              {visibleTasks.map(({ id, title, date, details, completed, progress }) => {
+              {visibleTasks.map(({ id, title, date, details, completed, progress, important }) => {
                 const detailHref = usesSupabase
                   ? `?view=task-register&step=2&id=${encodeURIComponent(id)}`
                   : '?view=task-register&step=2'
@@ -436,7 +456,9 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
                       onChange={() => changeCompletion(id, completed)} />
                     <div className="task-row-content">
                       <div className="task-row-heading">
-                        <h2>{usesSupabase ? <a href={detailHref}>{title}</a> : title}</h2>
+                        <h2>{isPriority && <span className="important-task-star" aria-hidden="true">★ </span>}
+                          {usesSupabase ? <a href={detailHref}>{title}</a> : title}
+                        </h2>
                         <a href={detailHref} className="task-detail" aria-label={title + ' 상세보기'}>
                           상세보기
                           <Icon name="chevronRight" />
@@ -446,6 +468,8 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
                       {details && <p className="task-row-details">{details}</p>}
                     </div>
                     <div className="task-row-actions">
+                      {usesSupabase && <ImportantTaskCheckbox checked={important} disabled={isPending}
+                        onChange={(checked) => changeImportance(id, checked)} />}
                       {!usesSupabase && !completed && (
                         <div className="task-progress-ring" role="progressbar"
                           aria-label={title + ' 진행률'} aria-valuemin={0} aria-valuemax={100}
@@ -498,7 +522,9 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
                             <li key={row.id} className="task-deleted-row">
                               <div>
                                 <div className="task-shared-title">
-                                  <h4>{row.title}</h4>
+                                  <h4>{isPriority && <span className="important-task-star" aria-hidden="true">★ </span>}
+                                    {row.title}
+                                  </h4>
                                   {isSharedCategory && (
                                     <>
                                       <SharedTaskGroupDialog task={row} userId={userId} options={groupOptions}
@@ -507,13 +533,14 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
                                     </>
                                   )}
                                 </div>
-                                {isSharedCategory ? <SharedTaskListDetails task={row} /> : (
+                                {isSharedCategory || isPriority ? <SharedTaskListDetails task={row} /> : (
                                   <>
                                     {row.date ? <time dateTime={row.date}>{dateFormatter.format(new Date(row.date))}</time> : <small>날짜 미지정</small>}
                                     {row.content && <p className="task-row-details">{row.content}</p>}
                                   </>
                                 )}
                                 {row.notes && <p className="task-row-details">비고 {row.notes}</p>}
+                                <SharedTaskImportanceCheckbox task={row} onSaved={sharedQuery.updateTaskImportance} />
                               </div>
                             </li>
                           ))}

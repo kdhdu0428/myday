@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import { AuthUserContext } from './authUser'
 import { privateRequest } from './privateSession'
 import { supabase } from './supabase'
+import { importanceSetupMessage, isImportanceColumnMissing } from './taskImportance'
 
 type TodoListRow = {
   id: string
@@ -9,6 +10,7 @@ type TodoListRow = {
   due_date: string | null
   description: string | null
   is_completed: boolean
+  is_important?: boolean
 }
 
 type Todo = TodoListRow & { completed_at: string | null }
@@ -17,8 +19,6 @@ type LoadState<T> =
   | { status: 'error'; message: string }
   | { status: 'ready'; data: T }
 
-const listColumns = 'id,title,due_date,description,is_completed'
-const detailColumns = `${listColumns},completed_at` as const
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 const todosChangedEvent = 'my-day:todos-changed'
 const syncIntervalMs = 15_000
@@ -42,15 +42,16 @@ export function sortTodosByDueDate(rows: TodoListRow[]) {
   return rows.sort((a, b) => (b.due_date ?? '').localeCompare(a.due_date ?? ''))
 }
 
-async function fetchTodos(signal: AbortSignal, userId: string, deleted = false): Promise<TodoListRow[]> {
+async function fetchTodos(signal: AbortSignal, userId: string, deleted = false, importantOnly = false): Promise<TodoListRow[]> {
   signal = privateRequest(userId, signal)
   const rows: TodoListRow[] = []
   let lastId: string | undefined
 
   while (!signal.aborted) {
-    const query = readTodos().select(listColumns).eq('user_id', userId).order('id').limit(500).abortSignal(signal)
+    const query = readTodos().select().eq('user_id', userId).order('id').limit(500).abortSignal(signal)
     if (deleted) query.not('deleted_at', 'is', null)
     else query.is('deleted_at', null)
+    if (importantOnly) query.eq('is_important', true)
     const { data, error } = await (lastId ? query.gt('id', lastId) : query)
     if (error) throw error
     if (data.length === 0) break
@@ -63,13 +64,14 @@ async function fetchTodos(signal: AbortSignal, userId: string, deleted = false):
 }
 
 const fetchActiveTodos = (signal: AbortSignal, userId: string) => fetchTodos(signal, userId)
+const fetchImportantTodos = (signal: AbortSignal, userId: string) => fetchTodos(signal, userId, false, true)
 const fetchDeletedTodos = (signal: AbortSignal, userId: string) => fetchTodos(signal, userId, true)
 
 async function fetchTodo(signal: AbortSignal, userId: string, id: string): Promise<Todo | null> {
   if (!uuidPattern.test(id)) return null
 
   const { data, error } = await readTodos()
-    .select(detailColumns)
+    .select()
     .eq('id', id)
     .eq('user_id', userId)
     .is('deleted_at', null)
@@ -85,7 +87,7 @@ async function updateTodo(userId: string | undefined, id: string, values: Partia
   const query = readTodos().update(values).eq('id', id).eq('user_id', userId).is('deleted_at', null)
   if (previousCompleted !== undefined) query.eq('is_completed', previousCompleted)
 
-  const { data, error } = await query.select(detailColumns).abortSignal(signal).maybeSingle()
+  const { data, error } = await query.select().abortSignal(signal).maybeSingle()
   signal.throwIfAborted()
   if (error) throw error
   if (!data) throw new Error('할 일이 변경되었거나 수정할 권한이 없어요. 화면을 새로고침해 주세요.')
@@ -93,14 +95,16 @@ async function updateTodo(userId: string | undefined, id: string, values: Partia
   return data
 }
 
-export function saveTodoDetails(userId: string | undefined, id: string, form: FormData) {
+export function saveTodoDetails(userId: string | undefined, id: string, form: FormData, previousImportant?: boolean) {
   const title = String(form.get('title') ?? '').trim()
   if (!title) throw new Error('제목을 입력해 주세요.')
 
+  const important = form.has('is_important')
   return updateTodo(userId, id, {
     title,
     due_date: String(form.get('date') ?? '') || null,
     description: String(form.get('description') ?? '').trim() || null,
+    ...(important !== Boolean(previousImportant) && { is_important: important }),
   })
 }
 
@@ -109,6 +113,10 @@ export function toggleTodoCompletion(userId: string | undefined, id: string, com
     is_completed: !completed,
     completed_at: completed ? null : new Date().toISOString(),
   }, completed)
+}
+
+export function setTodoImportance(userId: string | undefined, id: string, important: boolean) {
+  return updateTodo(userId, id, { is_important: important })
 }
 
 export async function deleteStoredTodo(userId: string | undefined, id: string) {
@@ -134,7 +142,7 @@ export async function restoreStoredTodo(userId: string | undefined, id: string):
     .eq('id', id)
     .eq('user_id', userId)
     .not('deleted_at', 'is', null)
-    .select(listColumns)
+    .select()
     .abortSignal(signal)
     .maybeSingle()
   signal.throwIfAborted()
@@ -159,7 +167,7 @@ export function useTodoMutation() {
       if (error instanceof DOMException && error.name === 'AbortError') return
       const denied = typeof error === 'object' && error !== null &&
         'code' in error && error.code === '42501'
-      showError(denied
+      showError(isImportanceColumnMissing(error) ? importanceSetupMessage : denied
         ? '이 할 일을 변경할 권한이 없어요.'
         : error instanceof Error ? error.message : '작업을 완료하지 못했어요. 다시 시도해 주세요.')
     } finally {
@@ -196,7 +204,7 @@ function useTodoQuery<T>(
         if (signal.aborted) return
         const denied = typeof error === 'object' && error !== null &&
           'code' in error && error.code === '42501'
-        const message = denied
+        const message = isImportanceColumnMissing(error) ? importanceSetupMessage : denied
           ? '할 일을 조회할 권한이 없어요.'
           : '할 일을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'
         setState({ status: 'error', message })
@@ -263,8 +271,8 @@ function useTodoQuery<T>(
   return { ...state, updateData }
 }
 
-export function useTodos(enabled: boolean, { live = false } = {}) {
-  return useTodoQuery(fetchActiveTodos, '', enabled, live)
+export function useTodos(enabled: boolean, { live = false, importantOnly = false } = {}) {
+  return useTodoQuery(importantOnly ? fetchImportantTodos : fetchActiveTodos, '', enabled, live)
 }
 
 export function useDeletedTodos(enabled: boolean) {

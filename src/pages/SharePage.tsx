@@ -1,11 +1,15 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useContext, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
+import { ImportantTaskCheckbox } from '../components/ImportantTaskCheckbox'
+import { SharedTaskImportanceCheckbox } from '../components/SharedTaskImportanceCheckbox'
 import { ShareGroupSelect } from '../components/ShareGroupSelect'
+import { AuthUserContext } from '../data/authUser'
 import { taskCategories } from '../data/home'
 import { useShareGroupOptions } from '../data/shareGroups'
-import { inSharedTaskCategory, setSharedTasksDeleted, sharedTaskCategories, useSharedTasks, type SharedTask, type SharedTaskCategory } from '../data/sharedTasks'
+import { inSharedTaskCategory, notifyImportantSharedTasksChanged, setSharedTaskImportance, setSharedTasksDeleted, sharedTaskCategories, useSharedTasks, type SharedTask, type SharedTaskCategory } from '../data/sharedTasks'
 import { supabase } from '../data/supabase'
+import { importanceSetupMessage } from '../data/taskImportance'
 import { DeletedSharedTasks } from './DeletedSharedTasks'
 import { SharedTaskActors } from './SharedTaskActors'
 import { SharedTaskListDetails } from './SharedTaskListDetails'
@@ -27,9 +31,11 @@ type ShareItem = {
   title: string
   date: string
   details: string
+  important: boolean
 }
 
 export function SharePage() {
+  const userId = useContext(AuthUserContext)?.id
   const [items, setItems] = useState<ShareItem[]>([])
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [selectedStoredIds, setSelectedStoredIds] = useState<Set<string>>(new Set())
@@ -43,6 +49,7 @@ export function SharePage() {
   const [fields, setFields] = useState({ shared: emptyFields, projects: emptyFields })
   const detailsDialog = useRef<HTMLDialogElement>(null)
   const [preview, setPreview] = useState<{ row: SharedTask; category: SharedTaskCategory } | null>(null)
+  const [importanceError, setImportanceError] = useState('')
   const [keyword, setKeyword] = useState('')
   const [searchDate, setSearchDate] = useState('')
   const [revision, setRevision] = useState(0)
@@ -121,9 +128,34 @@ export function SharePage() {
       title,
       date,
       details: String(data.get('details')).trim(),
+      important: data.has('is_important'),
     }
     setItems((previous) => [...previous, item])
     setSaveMessage('')
+    const importanceInput = form.querySelector<HTMLInputElement>('input[name="is_important"]')
+    if (importanceInput) importanceInput.checked = false
+  }
+
+  async function saveImportance(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!preview || saving.current || deleting.current || editingDeleted.current) return
+    const { row, category } = preview
+    const important = new FormData(event.currentTarget).has('is_important')
+    if (important === Boolean(row.is_important)) return
+
+    saving.current = true
+    setIsSaving(true)
+    setImportanceError('')
+    try {
+      await setSharedTaskImportance(userId, row.id, important)
+      setPreview({ row: { ...row, is_important: important }, category })
+      query.updateTaskImportance(row.id, important)
+    } catch (error) {
+      setImportanceError(error instanceof Error ? error.message : '핵심 업무 설정을 저장하지 못했습니다.')
+    } finally {
+      saving.current = false
+      setIsSaving(false)
+    }
   }
 
   async function saveItems(status: SaveStatus) {
@@ -155,22 +187,37 @@ export function SharePage() {
         }
         const existing = storedItems.current.get(item.id)
         const table = supabase.from('shared_tasks')
-        const request = existing ? table.update(values).eq('id', existing.id).eq('is_deleted', false) : table.insert(values)
-        let { data, error } = await request.select('id').single()
-        if (existing && error?.code === '42703') {
-          ({ data, error } = await supabase.from('shared_tasks').update(values).eq('id', existing.id).select('id').single())
+        let storedId: string
+        if (!existing && item.important) {
+          const { data, error } = await supabase.rpc('create_important_shared_task', { task_fields: values })
+          if (error?.code === 'PGRST202') throw new Error(importanceSetupMessage)
+          if (error || typeof data !== 'string') throw error ?? new Error('저장된 항목을 확인할 수 없습니다.')
+          storedId = data
+        } else {
+          const request = existing ? table.update(values).eq('id', existing.id).eq('is_deleted', false)
+            : table.insert(values)
+          let { data, error } = await request.select('id').single()
+          if (existing && error?.code === '42703') {
+            ({ data, error } = await table.update(values).eq('id', existing.id).select('id').single())
+          }
+          if (error || !data) throw error ?? new Error('저장된 항목을 확인할 수 없습니다.')
+          storedId = data.id
         }
-        if (error || !data) throw error ?? new Error('저장된 항목을 확인할 수 없습니다.')
-        storedItems.current.set(item.id, { id: data.id, status })
-        setItems((previous) => previous.map((entry) => entry.id === item.id ? { ...entry, storedId: data.id } : entry))
+        storedItems.current.set(item.id, { id: storedId, status })
+        setItems((previous) => previous.map((entry) => entry.id === item.id ? { ...entry, storedId } : entry))
         selectItem(item.id, false)
         completed++
       }
       setSaveMessage(status === 'draft' ? `${completed}건을 임시저장했습니다.` : `${completed}건을 저장했습니다.`)
-    } catch {
-      setSaveMessage(`저장 중 문제가 발생했습니다. ${completed}건 처리되었으며, 입력 내용은 유지됩니다. 다시 시도해 주세요.`)
+    } catch (error) {
+      setSaveMessage(error instanceof Error && error.message === importanceSetupMessage
+        ? `${importanceSetupMessage} ${completed}건 저장되었으며, 나머지 입력 내용은 유지됩니다.`
+        : `저장 중 문제가 발생했습니다. ${completed}건 처리되었으며, 입력 내용은 유지됩니다. 다시 시도해 주세요.`)
     } finally {
-      if (completed > 0) refreshTasks()
+      if (completed > 0) {
+        refreshTasks()
+        notifyImportantSharedTasksChanged()
+      }
       saving.current = false
       setIsSaving(false)
     }
@@ -223,6 +270,7 @@ export function SharePage() {
       if (removedStoredIds.size > 0) {
         setDeletedTasksOpen(true)
         refreshTasks()
+        notifyImportantSharedTasksChanged()
       }
 
       const removedCount = removedRows.length + removedLocalItems.length
@@ -303,6 +351,7 @@ export function SharePage() {
                   <textarea name="details" rows={4} value={fields[id].details}
                     onChange={(event) => changeField(id, 'details', event.currentTarget.value)} />
                 </label>
+                <ImportantTaskCheckbox disabled={isMutating} />
                 <button className="task-group-add" type="submit" aria-label={`${title} 항목 추가`} disabled={isMutating}>
                   <Icon name="plus" /> 항목 추가
                 </button>
@@ -373,12 +422,14 @@ export function SharePage() {
                               />
                               <button type="button" className="more-button" disabled={isMutating} aria-haspopup="dialog"
                                 onClick={() => {
+                                  setImportanceError('')
                                   setPreview({ row, category: id })
                                   detailsDialog.current?.showModal()
                                 }}>{row.title}</button>
                               <SharedTaskActors task={row} />
                             </div>
                             <SharedTaskListDetails task={row} />
+                            <SharedTaskImportanceCheckbox task={row} disabled={isMutating} onSaved={query.updateTaskImportance} />
                           </li>
                         ))}
                       </ul>
@@ -388,7 +439,7 @@ export function SharePage() {
               })}
               {localItems.length > 0 && (
                 <ul className="share-list-items">
-                  {localItems.map(({ id, category, title, date, details }) => (
+                  {localItems.map(({ id, category, title, date, details, important }) => (
                     <li key={id}>
                       <div className="share-list-item-heading">
                         <input
@@ -402,16 +453,20 @@ export function SharePage() {
                       </div>
                       <p className="share-list-meta">
                         <span>{category}</span>
-                        <span>{storedItems.current.get(id)?.status === 'saved' ? '저장 완료' : '임시저장'}</span>
+                        <span>임시저장</span>
                         {date && <time dateTime={date}>{date}</time>}
                       </p>
                       {details && <p className="share-list-details">{details}</p>}
+                      <ImportantTaskCheckbox checked={important} disabled={isMutating}
+                        onChange={(checked) => setItems((previous) => previous.map((item) =>
+                          item.id === id ? { ...item, important: checked } : item,
+                        ))} />
                     </li>
                   ))}
                 </ul>
               )}
             </div>
-            <DeletedSharedTasks revision={revision} disabled={isMutating} open={deletedTasksOpen}
+            <DeletedSharedTasks revision={revision} disabled={isMutating} open={deletedTasksOpen} groupIds={groupIds}
               onOpenChange={setDeletedTasksOpen} onPending={setDeletedMutationPending} onChange={refreshTasks} />
             {discardedItems.length > 0 && (
               <details className="task-registration-fields share-deletion-history">
@@ -437,9 +492,10 @@ export function SharePage() {
           </div>
         </div>
         <dialog ref={detailsDialog} className="card task-registration-card task-registration-dialog"
-          aria-labelledby="share-details-title" onClose={() => setPreview(null)}>
+          aria-labelledby="share-details-title" onClose={() => setPreview(null)}
+          onCancel={(event) => { if (saving.current) event.preventDefault() }}>
           <h2 id="share-details-title" className="task-registration-heading">업무 상세내용</h2>
-          <div className="task-registration-fields share-details-fields">
+          <form className="task-registration-fields share-details-fields" onSubmit={saveImportance}>
             {preview && (
               <>
                 <p>{sharedTaskCategories[preview.category].label}</p>
@@ -455,12 +511,20 @@ export function SharePage() {
                     <p className="share-list-details">{preview.row.notes}</p>
                   </section>
                 )}
+                {preview.row.group_id && groupIds?.includes(preview.row.group_id) && (
+                  <ImportantTaskCheckbox key={`${preview.row.id}:${preview.row.is_important}`}
+                    defaultChecked={preview.row.is_important} disabled={isSaving} />
+                )}
               </>
             )}
+            {importanceError && <p role="alert">{importanceError}</p>}
             <div className="task-registration-actions">
-              <button className="more-button" type="button" onClick={() => detailsDialog.current?.close()}>닫기</button>
+              <button className="more-button" type="button" disabled={isSaving} onClick={() => detailsDialog.current?.close()}>닫기</button>
+              {preview?.row.group_id && groupIds?.includes(preview.row.group_id) && (
+                <button className="more-button" type="submit" disabled={isSaving}>{isSaving ? '저장 중' : '저장'}</button>
+              )}
             </div>
-          </div>
+          </form>
         </dialog>
       </main>
     </>

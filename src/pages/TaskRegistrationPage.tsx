@@ -1,11 +1,13 @@
 import { useContext, useState, type SubmitEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
+import { ImportantTaskCheckbox } from '../components/ImportantTaskCheckbox'
 import { sampleDate } from '../data/home'
 import { AuthUserContext } from '../data/authUser'
 import { privateRequest } from '../data/privateSession'
 import { supabase } from '../data/supabase'
 import { addRegisteredTask } from '../data/taskList'
+import { importanceSetupMessage, isImportanceColumnMissing } from '../data/taskImportance'
 import { notifyTodosChanged } from '../data/todos'
 import './BrowsePages.css'
 import './TaskRegistrationPage.css'
@@ -70,6 +72,7 @@ export function TaskRegistrationForm({ category, onRegistered, onCancel }: {
         title,
         due_date: date || null,
         description: details || null,
+        ...(fields.has('is_important') && { is_important: true }),
       }).abortSignal(signal)
 
       signal.throwIfAborted()
@@ -79,7 +82,7 @@ export function TaskRegistrationForm({ category, onRegistered, onCancel }: {
       const isPermissionDenied = typeof error === 'object' && error !== null &&
         'code' in error && error.code === '42501'
 
-      window.alert(isPermissionDenied
+      window.alert(isImportanceColumnMissing(error) ? importanceSetupMessage : isPermissionDenied
         ? '저장 권한이 없어 할 일을 저장할 수 없습니다.'
         : '할 일을 저장하지 못했습니다. 다시 시도해 주세요.')
       return
@@ -106,6 +109,7 @@ export function TaskRegistrationForm({ category, onRegistered, onCancel }: {
         상세내용
         <textarea name="details" rows={5} placeholder="예: 예정된 일정을 확인하고 우선순위를 정리하기" />
       </label>
+      {!category && <ImportantTaskCheckbox disabled={isSaving} />}
       <div className="task-registration-actions">
         {onCancel && <button type="button" className="more-button" onClick={onCancel}>취소</button>}
         <button type="submit" className="more-button" disabled={isSaving}>{category ? '추가' : '저장'}</button>
