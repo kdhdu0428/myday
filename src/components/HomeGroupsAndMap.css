@@ -12,12 +12,17 @@
 
 .home-groups-panel h2, .home-map-panel h2 { font-size: 1.125rem; }
 
-.home-groups-heading {
+.home-groups-heading, .home-map-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: .5rem;
+}
+
+.home-map-detail {
+  margin-inline-start: auto;
+  font-size: .875rem;
 }
 
 .home-groups-link {

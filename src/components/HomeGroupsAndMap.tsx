@@ -61,7 +61,10 @@ export function HomeGroupsPanel() {
 export function HomeMapPanel() {
   return (
     <section className="card home-map-panel" aria-labelledby="home-map-title">
-      <h2 id="home-map-title">지도 미리보기</h2>
+      <header className="home-map-heading">
+        <h2 id="home-map-title">지도 미리보기</h2>
+        <button type="button" className="home-action home-map-detail">상세보기</button>
+      </header>
       <img src={mapPreview} alt="강과 도로, 공원을 그린 예시 지도" width={1536} height={1024} loading="lazy" />
     </section>
   )
