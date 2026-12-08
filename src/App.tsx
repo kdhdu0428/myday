@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Header } from './components/Header'
+import { HomeGroupsPanel, HomeMapPanel } from './components/HomeGroupsAndMap'
 import { DiaryCard, TasksCard } from './components/SummaryCards'
 import { TaskCategoryCards } from './components/TaskCategoryCards'
 import { WeatherCard } from './components/WeatherCard'
@@ -53,6 +54,10 @@ function App() {
             isLoading={query.status === 'loading'}
             error={query.status === 'error' ? query.message : undefined}
           />
+          <HomeMapPanel />
+        </div>
+        <div className="home-groups-diary">
+          <HomeGroupsPanel />
           <DiaryCard entries={diaries?.map(entry => ({
             id: entry.id,
             date: entry.date,

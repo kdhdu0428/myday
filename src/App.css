@@ -221,7 +221,7 @@ progress::-moz-progress-bar { background: #4d9771; border-radius: 1rem; }
 .dashboard .overview {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  padding: clamp(1.5rem, 4vw, 2.65rem);
+  padding: clamp(.8rem, 2vw, 1.6rem) clamp(1.5rem, 4vw, 2.65rem);
   border-radius: 1.5rem;
   background: #194c36;
   color: white;
@@ -248,11 +248,19 @@ progress::-moz-progress-bar { background: #4d9771; border-radius: 1rem; }
   color: #000;
   border-color: #d8c6eb;
 }
-.dashboard .weather-card { background: #f3f4d9; color: #39482e; border: 0; padding: 1.15rem; box-shadow: none; }
-.dashboard .weather-card h2, .dashboard .weather-condition { color: #39482e; }
+.dashboard .weather-card {
+  background: #fff;
+  color: #39482e;
+  border: 0;
+  padding: clamp(1.25rem, 3vw, 1.5rem);
+  box-shadow: none;
+}
+.dashboard .weather-card h2, .dashboard .weather-condition { color: #39482e; font-size: 1rem; }
 .dashboard .weather-card > div { min-width: 0; }
 .dashboard .weather-reading { flex-wrap: wrap; gap: 0 .5rem; }
-.dashboard .temperature { white-space: nowrap; }
+.dashboard .temperature { font-size: 2.25rem; white-space: nowrap; }
+.dashboard .weather-icon { width: 5rem; height: 5rem; }
+.dashboard .weather-icon svg { width: 2.75rem; height: 2.75rem; }
 .weather-status { max-inline-size: 34ch; margin-block: .25rem; font-size: .875rem; }
 .weather-action {
   background: #fff;
@@ -265,7 +273,7 @@ progress::-moz-progress-bar { background: #4d9771; border-radius: 1rem; }
   cursor: pointer;
 }
 .weather-action:focus-visible { outline: 2px solid #39482e; outline-offset: 2px; }
-.weather-source { display: block; margin-top: .35rem; font-size: .75rem; }
+.weather-source { display: block; margin-top: .75rem; padding-inline: 1.25rem; font-size: .75rem; }
 .weather-source a { color: inherit; text-decoration: underline; }
 .weather-icon:is([data-icon="fog"], [data-icon="weatherUnknown"]) { background: #eef0f2; color: #606b77; }
 .weather-icon[data-icon="snow"] { background: #e1f3ff; color: #2670a4; }

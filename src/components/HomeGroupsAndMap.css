@@ -1,0 +1,78 @@
+.home-groups-diary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.home-groups-panel.card, .home-map-panel.card {
+  border-color: #dde5dd;
+  box-shadow: none;
+}
+
+.home-groups-panel h2, .home-map-panel h2 { font-size: 1.125rem; }
+
+.home-groups-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.home-groups-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  color: #194c36;
+  font-size: .875rem;
+  text-decoration: underline;
+}
+
+.home-groups-link svg { width: 1rem; height: 1rem; }
+.home-groups-status { margin-top: .875rem; color: #536358; font-size: .9rem; }
+
+.home-group-list {
+  display: grid;
+  gap: .5rem;
+  margin: .875rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-group-list li {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .5rem .65rem;
+  border: 1px solid #dde5dd;
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.home-group-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .55rem;
+  background: #e4f0e7;
+  color: #194c36;
+}
+
+.home-group-icon svg { width: 1.15rem; height: 1.15rem; }
+
+.home-map-panel img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  margin-top: .875rem;
+  border-radius: .85rem;
+}
+
+@media (max-width: 43rem) {
+  .home-groups-diary { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+}

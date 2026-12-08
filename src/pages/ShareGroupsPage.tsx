@@ -2,20 +2,10 @@ import { useContext, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { AuthUserContext } from '../data/authUser'
+import { listShareGroups, type Group } from '../data/shareGroups'
 import { supabase } from '../data/supabase'
 import './BrowsePages.css'
 import './ShareGroupsPage.css'
-
-type Group = {
-  id: string
-  name: string
-  description: string
-  created_on: string | null
-  owner_id: string
-  owner_name: string
-  is_owner: boolean
-  members: { id: string; name: string }[]
-}
 
 type Action = 'create' | 'edit' | 'invite' | 'delete'
 type DiscoverableGroup = { id: string; title: string | null }
@@ -90,7 +80,7 @@ export function ShareGroupsPage() {
     const controller = new AbortController()
 
     async function load() {
-      const result = await supabase?.rpc('list_share_groups').abortSignal(controller.signal)
+      const result = await listShareGroups(controller.signal)
       if (controller.signal.aborted) return
       if (!result || result.error || !Array.isArray(result.data)) {
         setGroups([])
