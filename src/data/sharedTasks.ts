@@ -21,6 +21,7 @@ export type SharedTask = {
   created_by_name?: string | null
   updated_by_name?: string | null
   deleted_by_name?: string | null
+  user_id: string | null
   group_id?: string | null
   group_name?: string | null
 }
@@ -35,7 +36,8 @@ type SharedTaskQuery =
   | { status: 'error'; message: string }
   | { status: 'ready'; rows: SharedTask[]; hasActorColumns: boolean }
 
-export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 0, deleted = false, includeGroupName = true) {
+export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 0, deleted = false, includeGroupName = true,
+  groupIds?: string[]) {
   const [result, setResult] = useState<SharedTaskQuery>({ status: 'loading' })
 
   useEffect(() => {
@@ -56,7 +58,7 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
       let hasGroupColumns = true
       try {
         for (let offset = 0; !signal.aborted;) {
-          const baseColumns = 'id,category,title,date,content,notes,status,created_at,updated_at'
+          const baseColumns = 'id,category,title,date,content,notes,status,created_at,updated_at,user_id'
           const groupColumns = includeGroupName ? ',group_id,group_name:shared_task_group_name' : ',group_id'
           const columns = hasGroupColumns ? baseColumns + groupColumns : baseColumns
           const table = supabase.from('shared_tasks')
@@ -69,6 +71,7 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
             .range(offset, offset + pageSize - 1)
             .abortSignal(signal)
           if (hasDeletionColumns) query.eq('is_deleted', deleted)
+          if (groupIds?.length) query.in('group_id', groupIds)
           const { data, error } = await (savedOnly ? query.eq('status', 'saved') : query)
             .overrideTypes<SharedTask[], { merge: false }>()
           if (signal.aborted) return
@@ -117,7 +120,7 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
       controller.abort()
       window.removeEventListener('pageshow', reloadRestoredPage)
     }
-  }, [enabled, savedOnly, revision, deleted, includeGroupName])
+  }, [enabled, savedOnly, revision, deleted, includeGroupName, groupIds])
 
   return result
 }

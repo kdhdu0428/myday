@@ -287,6 +287,12 @@
   white-space: pre-wrap;
 }
 
+.task-registration-fields.share-details-fields {
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+
 .share-deletion-history {
   border-top: 1px solid #d1e4b3;
 }

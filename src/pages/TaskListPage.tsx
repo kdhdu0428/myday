@@ -1,10 +1,11 @@
-import { useContext, useRef, useState } from 'react'
+import { useContext, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { AuthUserContext } from '../data/authUser'
 import type { TaskCategory } from '../data/home'
 import { useShareGroupOptions } from '../data/shareGroups'
-import { inSharedTaskCategory, sharedTaskCategories, useSharedTasks } from '../data/sharedTasks'
+import { inSharedTaskCategory, sharedTaskCategories, useSharedTasks, type SharedTask } from '../data/sharedTasks'
+import { supabase } from '../data/supabase'
 import { getTaskPeriods, getTaskWeek, isDueInPeriod, taskListHref } from '../data/taskPeriods'
 import {
   deleteTask, deleteTaskNotes, getDeletedTasks, getTaskList, getTaskNotes, restoreTask, saveTaskNotes,
@@ -34,43 +35,104 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'UTC',
 })
 
-function SharedTaskGroupDialog({ title, groupId, options }: {
-  title: string
-  groupId: string | null | undefined
+function SharedTaskGroupDialog({ task, userId, options, onSaved }: {
+  task: SharedTask
+  userId: string | undefined
   options: ReturnType<typeof useShareGroupOptions>
+  onSaved: () => void
 }) {
+  const { id, title, group_id: groupId, user_id: ownerId } = task
   const dialog = useRef<HTMLDialogElement>(null)
+  const saving = useRef(false)
+  const [selectedGroupId, setSelectedGroupId] = useState('')
+  const [pending, setPending] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
   const groups = options.status === 'ready' ? options.groups : []
-  const currentGroup = groups.find(({ id }) => id === groupId)
+  const groupIndex = groups.findIndex(({ id }) => id === groupId)
+  const currentGroup = groups[groupIndex]
+  const groupColor = currentGroup
+    ? { '--task-group-hue': (groupIndex * 137.508 + 145) % 360 } as CSSProperties
+    : undefined
   const label = currentGroup ? currentGroup.name || '제목 없음'
     : groupId ? '그룹 지정됨' : groupId === null ? '그룹 미지정' : '그룹 확인 불가'
+  const canEdit = Boolean(userId && userId === ownerId && groupId !== undefined)
+  const canSave = canEdit && groups.some(({ id }) => id === selectedGroupId)
+
+  function openDialog() {
+    setSelectedGroupId(currentGroup?.id ?? '')
+    setErrorMessage('')
+    dialog.current?.showModal()
+  }
+
+  async function saveGroup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !canSave || !userId || groupId === undefined || saving.current) return
+
+    saving.current = true
+    setPending(true)
+    setErrorMessage('')
+    try {
+      const update = supabase.from('shared_tasks')
+        .update({ group_id: selectedGroupId })
+        .eq('id', id)
+        .eq('user_id', userId)
+        .eq('is_deleted', false)
+      const { data, error } = await (groupId === null ? update.is('group_id', null) : update.eq('group_id', groupId))
+        .select('id')
+        .maybeSingle()
+
+      if (error) {
+        setErrorMessage(error.code === '42501'
+          ? '업무 수정 권한과 선택한 그룹의 소속 여부를 확인해 주세요.'
+          : '그룹을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+        return
+      }
+      if (!data) {
+        setErrorMessage('업무 상태나 그룹이 변경되었습니다. 목록을 새로고침한 뒤 다시 시도해 주세요.')
+        return
+      }
+
+      dialog.current?.close()
+      onSaved()
+    } catch {
+      setErrorMessage('그룹을 저장하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.')
+    } finally {
+      saving.current = false
+      setPending(false)
+    }
+  }
 
   return (
     <>
-      <button type="button" className="more-button task-group-label" aria-haspopup="dialog"
-        aria-label={`${title}의 그룹 선택 · ${label}`} onClick={() => dialog.current?.showModal()}>
+      <button type="button" className="more-button task-group-label" aria-haspopup="dialog" style={groupColor}
+        aria-label={`${title}의 그룹 선택 · ${label}`} onClick={openDialog}>
         {label}
       </button>
       <dialog ref={dialog} className="card task-registration-card task-registration-dialog"
-        aria-label={`${title}의 그룹 선택`} onClose={(event) => event.currentTarget.querySelector('form')?.reset()}>
+        aria-label={`${title}의 그룹 선택`}
+        onCancel={(event) => { if (saving.current) event.preventDefault() }}>
         <h2 className="task-registration-heading">그룹 선택</h2>
-        <form className="task-registration-fields task-group-assignment" onSubmit={(event) => event.preventDefault()}>
+        <form className="task-registration-fields task-group-assignment" onSubmit={saveGroup}>
           <p>{title}</p>
           {options.status === 'loading' && <p role="status">그룹을 불러오는 중입니다.</p>}
           {options.status === 'error' && <p role="alert">소속 그룹을 불러오지 못했습니다.</p>}
           {options.status === 'ready' && (groups.length === 0 ? <p>참여 중인 그룹이 없습니다.</p> : (
             <label>
               소속 그룹
-              <select name="groupId" defaultValue={currentGroup?.id ?? ''}>
+              <select name="groupId" value={selectedGroupId} disabled={!canEdit || pending}
+                onChange={(event) => setSelectedGroupId(event.currentTarget.value)}>
                 <option value="" disabled>그룹 선택</option>
                 {groups.map(({ id, name }) => <option key={id} value={id}>{name || '제목 없음'}</option>)}
               </select>
             </label>
           ))}
-          <p>그룹을 저장하려면 데이터베이스에서 업무 수정 권한과 그룹 소속을 확인하는 설정이 필요합니다.</p>
+          {!canEdit && <p>이 업무의 그룹을 변경할 권한이 없습니다.</p>}
+          {errorMessage && <p role="alert">{errorMessage}</p>}
           <div className="task-registration-actions">
-            <button type="button" className="more-button" onClick={() => dialog.current?.close()}>취소</button>
-            <button type="submit" className="more-button" disabled>선택 완료</button>
+            <button type="button" className="more-button" disabled={pending} onClick={() => dialog.current?.close()}>취소</button>
+            <button type="submit" className="more-button" disabled={!canSave || pending}>
+              {pending ? '저장 중' : '선택 완료'}
+            </button>
           </div>
         </form>
       </dialog>
@@ -78,9 +140,10 @@ function SharedTaskGroupDialog({ title, groupId, options }: {
   )
 }
 
-export function TaskListPage({ category, selectedDate }: {
+export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
   category: TaskCategory | undefined
   selectedDate: string | null
+  onlyMyGroups: boolean
 }) {
   const userId = useContext(AuthUserContext)?.id
   const categoryId = category?.id
@@ -91,8 +154,13 @@ export function TaskListPage({ category, selectedDate }: {
   const usesSupabase = !categoryId || Boolean(datePeriod) || isPriority
   const showsSharedTasks = !categoryId || Boolean(datePeriod) || categoryId === 'shared' || categoryId === 'projects'
   const isSharedCategory = categoryId === 'shared'
-  const sharedQuery = useSharedTasks(showsSharedTasks, !isSharedCategory, 0, false, !isSharedCategory)
-  const groupOptions = useShareGroupOptions(categoryId === 'shared')
+  const showMyGroupTasks = isSharedCategory && onlyMyGroups
+  const groupOptions = useShareGroupOptions(isSharedCategory)
+  const groupIds = useMemo(() => showMyGroupTasks && groupOptions.status === 'ready'
+    ? groupOptions.groups.map(({ id }) => id) : undefined, [showMyGroupTasks, groupOptions])
+  const canLoadSharedTasks = showsSharedTasks && (!showMyGroupTasks || Boolean(groupIds?.length))
+  const [sharedRevision, setSharedRevision] = useState(0)
+  const sharedQuery = useSharedTasks(canLoadSharedTasks, !isSharedCategory, sharedRevision, false, !isSharedCategory, groupIds)
   const todoQuery = useTodos(usesSupabase, { live: true })
   const { isPending, run } = useTodoMutation()
   const registrationDialog = useRef<HTMLDialogElement>(null)
@@ -228,6 +296,7 @@ export function TaskListPage({ category, selectedDate }: {
             <a href="?view=tasks" className={category?.id === 'shared' ? 'icon-box pink shared-task-icon' : 'icon-box pink'} aria-label="메인 할 일 목록으로 이동">
               <Icon name={category?.id === 'shared' || category?.id === 'projects' ? category.icon : 'tasks'} />
             </a>
+            {isPriority && <span className="task-priority-star" aria-hidden="true">★</span>}
             <h1 data-task-category={category?.id}>
               {category ? (
                 <>
@@ -252,7 +321,7 @@ export function TaskListPage({ category, selectedDate }: {
               </a>
               <a href="?view=share" className="more-button task-add">
                 <Icon name="plus" />
-                할 일 등록
+                업무 공유
               </a>
             </div>
           ) : (
@@ -403,15 +472,21 @@ export function TaskListPage({ category, selectedDate }: {
 
         {showsSharedTasks && !showDeletedTasks && (
           <section className="card task-registration-card" aria-labelledby="shared-tasks-title"
-            aria-busy={sharedQuery.status === 'loading'}>
-            <h2 id="shared-tasks-title" className="task-registration-heading">공유 업무</h2>
+            aria-busy={(showMyGroupTasks && groupOptions.status === 'loading') ||
+              (canLoadSharedTasks && sharedQuery.status === 'loading')}>
+            <h2 id="shared-tasks-title" className="task-registration-heading">
+              {showMyGroupTasks ? '내 그룹 공유 업무' : '공유 업무'}
+            </h2>
             <div className="task-registration-fields">
-              {sharedQuery.status === 'loading' && <p role="status">공유 업무를 불러오는 중이에요.</p>}
-              {sharedQuery.status === 'error' && <p role="alert">{sharedQuery.message}</p>}
-              {isSharedCategory && sharedQuery.status === 'ready' && !sharedQuery.hasActorColumns && (
+              {showMyGroupTasks && groupOptions.status === 'loading' && <p role="status">소속 그룹을 불러오는 중입니다.</p>}
+              {showMyGroupTasks && groupOptions.status === 'error' && <p role="alert">소속 그룹을 불러오지 못했습니다.</p>}
+              {groupIds?.length === 0 && <p>참여 중인 그룹이 없습니다.</p>}
+              {canLoadSharedTasks && sharedQuery.status === 'loading' && <p role="status">공유 업무를 불러오는 중이에요.</p>}
+              {canLoadSharedTasks && sharedQuery.status === 'error' && <p role="alert">{sharedQuery.message}</p>}
+              {canLoadSharedTasks && isSharedCategory && sharedQuery.status === 'ready' && !sharedQuery.hasActorColumns && (
                 <p role="status">닉네임을 표시하려면 공유 업무 데이터베이스 설정을 업데이트해야 합니다.</p>
               )}
-              {sharedQuery.status === 'ready' && (['shared', 'projects'] as const)
+              {canLoadSharedTasks && sharedQuery.status === 'ready' && (['shared', 'projects'] as const)
                 .filter((id) => categoryId !== 'projects' || id === 'projects')
                 .map((id) => {
                   const rows = sharedRows.filter((row) => inSharedTaskCategory(row, id))
@@ -427,7 +502,8 @@ export function TaskListPage({ category, selectedDate }: {
                                   <h4>{row.title}</h4>
                                   {isSharedCategory && (
                                     <>
-                                      <SharedTaskGroupDialog title={row.title} groupId={row.group_id} options={groupOptions} />
+                                      <SharedTaskGroupDialog task={row} userId={userId} options={groupOptions}
+                                        onSaved={() => setSharedRevision((previous) => previous + 1)} />
                                       <SharedTaskActors task={row} />
                                     </>
                                   )}

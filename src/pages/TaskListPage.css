@@ -113,6 +113,13 @@
   color: #222;
 }
 
+.task-priority-star {
+  margin-inline: .4rem -.9rem;
+  color: #e2a600;
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  line-height: 1;
+}
+
 .task-page-heading h1[data-task-category='weekly'] {
   color: #000;
 }
@@ -226,9 +233,20 @@
   font-size: .8rem;
 }
 
-.task-shared-title button.task-group-label { text-decoration: underline; }
+.task-shared-title button.task-group-label {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.task-shared-title .task-group-label[style] {
+  background-color: hsl(var(--task-group-hue) 64% 90%);
+  color: #334155;
+}
+
 .task-shared-title button.task-group-label:is(:hover, :focus-visible) { background-color: #cadef5; }
-.task-shared-title button.task-group-label { cursor: pointer; }
+.task-shared-title .task-group-label[style]:is(:hover, :focus-visible) {
+  background-color: hsl(var(--task-group-hue) 64% 84%);
+}
 .task-registration-fields.task-group-assignment { grid-template-columns: minmax(0, 1fr); }
 .task-group-assignment button:disabled { opacity: .55; cursor: default; }
 .task-deleted-panel p, .task-deleted-row time { color: #5d5867; font-size: .85rem; }

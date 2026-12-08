@@ -222,7 +222,12 @@ export function ShareGroupsPage() {
       <main className="shell dashboard browse-page groups-page">
         <header className="groups-page-heading">
           <div>
-            <h1>그룹관리</h1>
+            <div className="groups-heading-title">
+              <h1>그룹관리</h1>
+              <a className="more-button groups-shared-tasks-link" href="?view=tasks&category=shared&scope=my-groups">
+                <Icon name="tasks" /> 공유 업무
+              </a>
+            </div>
             <p>소속된 그룹을 확인하고, 그룹 정보와 구성원을 관리할 수 있습니다.</p>
           </div>
           <div className="groups-actions">

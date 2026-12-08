@@ -41,6 +41,7 @@ export function SharePage() {
   const editingDeleted = useRef(false)
   const [notes, setNotes] = useState('')
   const [fields, setFields] = useState({ shared: emptyFields, projects: emptyFields })
+  const detailsDialog = useRef<HTMLDialogElement>(null)
   const [preview, setPreview] = useState<{ row: SharedTask; category: SharedTaskCategory } | null>(null)
   const [keyword, setKeyword] = useState('')
   const [searchDate, setSearchDate] = useState('')
@@ -51,7 +52,7 @@ export function SharePage() {
   const [saveMessage, setSaveMessage] = useState('')
   const [deleteMessage, setDeleteMessage] = useState('')
   const [deletedTasksOpen, setDeletedTasksOpen] = useState(false)
-  const query = useSharedTasks(true, false, revision)
+  const query = useSharedTasks(true, false, revision, false, false)
   const groupOptions = useShareGroupOptions()
   const groups = groupOptions.status === 'ready' ? groupOptions.groups : []
   const searchText = keyword.trim().toLocaleLowerCase()
@@ -82,7 +83,7 @@ export function SharePage() {
 
   function addItem(event: FormEvent<HTMLFormElement>, category: string, categoryId: SharedTaskCategory) {
     event.preventDefault()
-    if (saving.current || deleting.current || editingDeleted.current || preview) return
+    if (saving.current || deleting.current || editingDeleted.current) return
     const form = event.currentTarget
     const data = new FormData(form)
     const groupId = String(data.get('groupId') ?? '')
@@ -118,7 +119,7 @@ export function SharePage() {
   }
 
   async function saveItems(status: SaveStatus) {
-    if (saving.current || deleting.current || editingDeleted.current || preview) return
+    if (saving.current || deleting.current || editingDeleted.current) return
     const pendingItems = items.filter(({ id }) => storedItems.current.get(id)?.status !== 'saved')
     if (pendingItems.length === 0) {
       setSaveMessage('저장할 항목을 먼저 추가해 주세요.')
@@ -213,7 +214,6 @@ export function SharePage() {
 
       if (removedStoredIds.size > 0) {
         setDeletedTasksOpen(true)
-        setPreview((previous) => previous && removedStoredIds.has(previous.row.id) ? null : previous)
         refreshTasks()
       }
 
@@ -261,26 +261,22 @@ export function SharePage() {
         </div>
 
         <div className="task-group-grid">
-          {shareCards.map(({ id, title, tone }) => {
-            const row = preview?.category === id ? preview.row : null
-            const displayed = row ? { title: row.title, date: row.date ?? '', details: row.content ?? '' } : fields[id]
-            return (
+          {shareCards.map(({ id, title, tone }) => (
             <section key={id} className="card task-registration-card share-card" data-tone={tone} aria-labelledby={`share-${id}`}>
               <div className="task-registration-heading share-card-heading">
                 <h2 id={`share-${id}`}>{title}</h2>
-                <button className="share-card-add-icon" type="submit" form={`share-form-${id}`} aria-label={`${title} 항목 추가`} disabled={isMutating || Boolean(preview) || groups.length === 0}>
+                <button className="share-card-add-icon" type="submit" form={`share-form-${id}`} aria-label={`${title} 항목 추가`} disabled={isMutating || groups.length === 0}>
                   <Icon name="plus" />
                 </button>
               </div>
               <form id={`share-form-${id}`} className="task-registration-fields share-card-fields" onSubmit={(event) => addItem(event, title, id)}>
                 <label>
                   소속 그룹
-                  {row ? <input value={row.group_name ?? '그룹 미지정'} readOnly />
-                    : <ShareGroupSelect options={groupOptions} disabled={Boolean(preview)} />}
+                  <ShareGroupSelect options={groupOptions} />
                 </label>
                 <label>
                   제목
-                  <input name="title" type="text" value={displayed.title} readOnly={Boolean(row)} required
+                  <input name="title" type="text" value={fields[id].title} required
                     onChange={(event) => {
                       event.currentTarget.setCustomValidity('')
                       changeField(id, 'title', event.currentTarget.value)
@@ -288,7 +284,7 @@ export function SharePage() {
                 </label>
                 <label>
                   날짜
-                  <input name="date" type="date" value={displayed.date} readOnly={Boolean(row)}
+                  <input name="date" type="date" value={fields[id].date}
                     onChange={(event) => {
                       event.currentTarget.setCustomValidity('')
                       changeField(id, 'date', event.currentTarget.value)
@@ -296,16 +292,15 @@ export function SharePage() {
                 </label>
                 <label>
                   상세내용
-                  <textarea name="details" rows={4} value={displayed.details} readOnly={Boolean(row)}
+                  <textarea name="details" rows={4} value={fields[id].details}
                     onChange={(event) => changeField(id, 'details', event.currentTarget.value)} />
                 </label>
-                <button className="task-group-add" type="submit" aria-label={`${title} 항목 추가`} disabled={isMutating || Boolean(preview)}>
+                <button className="task-group-add" type="submit" aria-label={`${title} 항목 추가`} disabled={isMutating}>
                   <Icon name="plus" /> 항목 추가
                 </button>
               </form>
             </section>
-            )
-          })}
+          ))}
 
           <section className="card task-registration-card share-card share-list" data-tone="yellow" aria-labelledby="share-list">
             <div className="task-registration-heading share-card-heading">
@@ -314,7 +309,7 @@ export function SharePage() {
                 <button className="more-button share-list-delete" type="button" disabled={isMutating || selectionCount === 0} onClick={() => void deleteSelectedItems()}>
                   삭제
                 </button>
-                <button className="more-button share-save" type="button" disabled={isMutating || Boolean(preview)} onClick={() => void saveItems('saved')}>저장</button>
+                <button className="more-button share-save" type="button" disabled={isMutating} onClick={() => void saveItems('saved')}>저장</button>
               </div>
             </div>
             {(isSaving || saveMessage) && (
@@ -364,9 +359,11 @@ export function SharePage() {
                                 disabled={isMutating}
                                 onChange={(event) => selectStoredItem(row.id, event.currentTarget.checked)}
                               />
-                              <button type="button" className="more-button" disabled={isMutating}
-                                aria-pressed={preview?.row.id === row.id}
-                                onClick={() => setPreview({ row, category: id })}>{row.title}</button>
+                              <button type="button" className="more-button" disabled={isMutating} aria-haspopup="dialog"
+                                onClick={() => {
+                                  setPreview({ row, category: id })
+                                  detailsDialog.current?.showModal()
+                                }}>{row.title}</button>
                               <SharedTaskActors task={row} />
                             </div>
                             <SharedTaskListDetails task={row} />
@@ -419,15 +416,40 @@ export function SharePage() {
               <h2 id="share-notes">비고</h2>
             </div>
             <div className="task-registration-fields share-card-fields">
-              <textarea rows={4} aria-labelledby="share-notes" value={preview ? preview.row.notes ?? '' : notes}
-                readOnly={Boolean(preview)} onChange={(event) => setNotes(event.currentTarget.value)} />
+              <textarea rows={4} aria-labelledby="share-notes" value={notes}
+                onChange={(event) => setNotes(event.currentTarget.value)} />
             </div>
           </section>
           <div className="share-page-actions share-footer-actions">
-            {preview && <button className="more-button" type="button" onClick={() => setPreview(null)}>조회 닫기</button>}
-            <button className="more-button" type="button" disabled={isMutating || Boolean(preview)} onClick={() => void saveItems('draft')}>임시저장</button>
+            <button className="more-button" type="button" disabled={isMutating} onClick={() => void saveItems('draft')}>임시저장</button>
           </div>
         </div>
+        <dialog ref={detailsDialog} className="card task-registration-card task-registration-dialog"
+          aria-labelledby="share-details-title" onClose={() => setPreview(null)}>
+          <h2 id="share-details-title" className="task-registration-heading">업무 상세내용</h2>
+          <div className="task-registration-fields share-details-fields">
+            {preview && (
+              <>
+                <p>{sharedTaskCategories[preview.category].label}</p>
+                <h3>{preview.row.title}</h3>
+                <p>소속 그룹 · {groups.find(({ id }) => id === preview.row.group_id)?.name
+                  || (preview.row.group_id ? '그룹 지정됨' : preview.row.group_id === null ? '그룹 미지정' : '그룹 확인 불가')}</p>
+                <SharedTaskActors task={preview.row} />
+                <SharedTaskListDetails task={preview.row} />
+                {!preview.row.content && <p>등록된 상세내용이 없습니다.</p>}
+                {preview.row.notes && (
+                  <section aria-label="비고">
+                    <h4>비고</h4>
+                    <p className="share-list-details">{preview.row.notes}</p>
+                  </section>
+                )}
+              </>
+            )}
+            <div className="task-registration-actions">
+              <button className="more-button" type="button" onClick={() => detailsDialog.current?.close()}>닫기</button>
+            </div>
+          </div>
+        </dialog>
       </main>
     </>
   )

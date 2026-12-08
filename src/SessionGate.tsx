@@ -28,6 +28,7 @@ function getCurrentPage(params: URLSearchParams) {
       <TaskListPage
         category={taskCategories.find(({ id }) => id === params.get('category'))}
         selectedDate={params.get('date')}
+        onlyMyGroups={params.get('scope') === 'my-groups'}
       />
     )
     case 'task-register':

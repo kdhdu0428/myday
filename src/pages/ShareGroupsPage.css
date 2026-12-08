@@ -1,5 +1,6 @@
 .groups-page-heading,
 .groups-panel-heading,
+.groups-heading-title,
 .groups-summary-heading,
 .groups-members-heading,
 .groups-actions {
@@ -67,6 +68,15 @@
 
 .groups-page-heading > .groups-actions {
   column-gap: .75rem;
+}
+
+.groups-heading-title { flex-wrap: wrap; gap: 1rem; }
+
+.groups-shared-tasks-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  text-decoration: none;
 }
 
 .groups-search-form {
