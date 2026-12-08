@@ -28,13 +28,16 @@ const successMessages = {
 }
 
 function getErrorMessage(code: string, action: Action) {
+  if (action === 'invite') {
+    if (code === '42501') return '로그인한 그룹 관리자와 팀원만 구성원을 초대할 수 있습니다.'
+    if (code === 'P0002') return '해당 사용자를 찾을 수 없습니다.'
+    if (code === 'P0003') return '같은 닉네임을 사용하는 계정이 여러 개 있습니다.'
+    if (code === '23505') return '이미 그룹에 참여 중인 사용자입니다.'
+    if (code === 'PT422') return '자기 자신을 초대할 수 없습니다.'
+    return '구성원을 초대하지 못했습니다. 다시 시도해 주세요.'
+  }
   if (code === 'PGRST202') return 'Supabase에 최신 그룹 관리 설정을 적용해 주세요.'
   if (code === '42501') return '이 그룹을 관리할 권한이 없습니다.'
-  if (action === 'invite') {
-    if (code === 'P0002') return '해당 닉네임의 사용자를 찾을 수 없습니다.'
-    if (code === 'P0003') return '같은 닉네임을 사용하는 계정이 여러 개 있습니다.'
-    if (code === '23505') return '이미 이 그룹에 속한 사용자입니다.'
-  }
   return '변경사항을 저장하지 못했습니다. 다시 시도해 주세요.'
 }
 
@@ -166,6 +169,10 @@ export function ShareGroupsPage() {
     event.preventDefault()
     const client = supabase
     if (!client || submitting.current || (action !== 'create' && !target)) return
+    if (action === 'invite' && (!user || !groups.some(({ id }) => id === target?.id))) {
+      setDialogError(getErrorMessage('42501', action))
+      return
+    }
 
     const fields = new FormData(event.currentTarget)
     const groupName = String(fields.get('name') ?? '').trim()
@@ -210,6 +217,8 @@ export function ShareGroupsPage() {
       setNotice(successMessages[action])
       dialog.current?.close()
       reload()
+    } catch {
+      setDialogError(getErrorMessage('', action))
     } finally {
       submitting.current = false
       setPending(false)
@@ -289,7 +298,7 @@ export function ShareGroupsPage() {
               <div className="groups-actions">
                 <button className="more-button" type="button" aria-haspopup="dialog" disabled={loading || !selectedGroup}
                   onClick={() => openDialog('edit')}><Icon name="edit" /> 그룹수정</button>
-                <button className="more-button" type="button" aria-haspopup="dialog" disabled={loading || !selectedGroup}
+                <button className="more-button" type="button" aria-haspopup="dialog" disabled={!user || loading || !selectedGroup}
                   onClick={() => openDialog('invite')}><Icon name="userPlus" /> 구성원 초대</button>
                 <button className="more-button groups-delete" type="button" aria-haspopup="dialog" disabled={loading || !selectedGroup?.is_owner}
                   onClick={() => openDialog('delete')}><Icon name="trash" /> 그룹삭제</button>
