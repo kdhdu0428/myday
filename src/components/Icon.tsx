@@ -35,6 +35,11 @@ const shapes = {
   sun: <><circle cx="12" cy="12" r="4.5" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" /></>,
   cloud: <path d="M7 18a4 4 0 1 1 .5-8A5.5 5.5 0 0 1 18 11a3.5 3.5 0 0 1-.5 7H7Z" />,
   droplet: <path d="M12 3c-2 3.5-6 7-6 11a6 6 0 0 0 12 0c0-4-4-7.5-6-11Z" />,
+  partlyCloudy: <><path d="M4 14a4 4 0 1 1 6-5M7 2v1M2 5l1 1m10-1-1 1M1 10h1" /><path d="M8 20a3 3 0 1 1 .5-6A4.5 4.5 0 0 1 17 14a3 3 0 1 1 1 6Z" /></>,
+  fog: <path d="M5 11a3 3 0 0 1 4-4 4 4 0 0 1 7.5 1A3 3 0 0 1 20 11M3 14h18M5 17h14M7 20h10" />,
+  snow: <path d="M12 3v18M4 7.5l16 9M4 16.5l16-9M9 5l3 3 3-3M9 19l3-3 3 3" />,
+  thunder: <path d="M8 16H7a4 4 0 1 1 .5-8A5.5 5.5 0 0 1 18 9a3.5 3.5 0 0 1 0 7h-1m-4-4-3 5h4l-3 5" />,
+  weatherUnknown: <><circle cx="12" cy="12" r="9" /><path d="M9 9a3 3 0 1 1 5 2c-1 .8-2 1.1-2 3m0 3h.01" /></>,
 }
 
 export type IconName = keyof typeof shapes

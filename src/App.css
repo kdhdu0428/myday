@@ -250,6 +250,26 @@ progress::-moz-progress-bar { background: #4d9771; border-radius: 1rem; }
 }
 .dashboard .weather-card { background: #f3f4d9; color: #39482e; border: 0; padding: 1.15rem; box-shadow: none; }
 .dashboard .weather-card h2, .dashboard .weather-condition { color: #39482e; }
+.dashboard .weather-card > div { min-width: 0; }
+.dashboard .weather-reading { flex-wrap: wrap; gap: 0 .5rem; }
+.dashboard .temperature { white-space: nowrap; }
+.weather-status { max-inline-size: 34ch; margin-block: .25rem; font-size: .875rem; }
+.weather-action {
+  background: #fff;
+  color: inherit;
+  border: 1px solid #cbd2b8;
+  border-radius: .5rem;
+  padding: .3rem .55rem;
+  font: inherit;
+  font-size: .825rem;
+  cursor: pointer;
+}
+.weather-action:focus-visible { outline: 2px solid #39482e; outline-offset: 2px; }
+.weather-source { display: block; margin-top: .35rem; font-size: .75rem; }
+.weather-source a { color: inherit; text-decoration: underline; }
+.weather-icon:is([data-icon="fog"], [data-icon="weatherUnknown"]) { background: #eef0f2; color: #606b77; }
+.weather-icon[data-icon="snow"] { background: #e1f3ff; color: #2670a4; }
+.weather-icon[data-icon="thunder"] { background: #eee7fb; color: #65508a; }
 .dashboard .summaries { margin-bottom: 1.5rem; }
 .dashboard .summary-card, .dashboard .task-category-card { border-color: #dde5dd; box-shadow: none; }
 .dashboard .task-category-card {
