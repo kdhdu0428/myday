@@ -1,11 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
+import { ShareGroupSelect } from '../components/ShareGroupSelect'
 import { taskCategories } from '../data/home'
+import { useShareGroupOptions } from '../data/shareGroups'
 import { inSharedTaskCategory, setSharedTasksDeleted, sharedTaskCategories, useSharedTasks, type SharedTask, type SharedTaskCategory } from '../data/sharedTasks'
 import { supabase } from '../data/supabase'
 import { DeletedSharedTasks } from './DeletedSharedTasks'
 import { SharedTaskActors } from './SharedTaskActors'
+import { SharedTaskListDetails } from './SharedTaskListDetails'
 import './BrowsePages.css'
 import './TaskRegistrationPage.css'
 import './TaskRegistrationDetailsPage.css'
@@ -20,6 +23,7 @@ type ShareItem = {
   storedId?: string
   category: string
   categoryId: SharedTaskCategory
+  groupId: string
   title: string
   date: string
   details: string
@@ -48,6 +52,8 @@ export function SharePage() {
   const [deleteMessage, setDeleteMessage] = useState('')
   const [deletedTasksOpen, setDeletedTasksOpen] = useState(false)
   const query = useSharedTasks(true, false, revision)
+  const groupOptions = useShareGroupOptions()
+  const groups = groupOptions.status === 'ready' ? groupOptions.groups : []
   const searchText = keyword.trim().toLocaleLowerCase()
   const databaseRows = query.status === 'ready' ? query.rows : []
   const visibleRows = databaseRows.filter((row) =>
@@ -79,6 +85,8 @@ export function SharePage() {
     if (saving.current || deleting.current || editingDeleted.current || preview) return
     const form = event.currentTarget
     const data = new FormData(form)
+    const groupId = String(data.get('groupId') ?? '')
+    if (!groups.some(({ id }) => id === groupId)) return
     const title = String(data.get('title')).trim()
     const titleInput = form.elements.namedItem('title') as HTMLInputElement
 
@@ -100,6 +108,7 @@ export function SharePage() {
       id: nextItemId.current++,
       category,
       categoryId,
+      groupId,
       title,
       date,
       details: String(data.get('details')).trim(),
@@ -128,6 +137,7 @@ export function SharePage() {
       for (const item of pendingItems) {
         const values = {
           category: sharedTaskCategories[item.categoryId].label,
+          group_id: item.groupId,
           title: item.title,
           date: item.date || null,
           content: item.details || null,
@@ -258,11 +268,16 @@ export function SharePage() {
             <section key={id} className="card task-registration-card share-card" data-tone={tone} aria-labelledby={`share-${id}`}>
               <div className="task-registration-heading share-card-heading">
                 <h2 id={`share-${id}`}>{title}</h2>
-                <button className="share-card-add-icon" type="submit" form={`share-form-${id}`} aria-label={`${title} 항목 추가`} disabled={isMutating || Boolean(preview)}>
+                <button className="share-card-add-icon" type="submit" form={`share-form-${id}`} aria-label={`${title} 항목 추가`} disabled={isMutating || Boolean(preview) || groups.length === 0}>
                   <Icon name="plus" />
                 </button>
               </div>
               <form id={`share-form-${id}`} className="task-registration-fields share-card-fields" onSubmit={(event) => addItem(event, title, id)}>
+                <label>
+                  소속 그룹
+                  {row ? <input value={row.group_name ?? '그룹 미지정'} readOnly />
+                    : <ShareGroupSelect options={groupOptions} disabled={Boolean(preview)} />}
+                </label>
                 <label>
                   제목
                   <input name="title" type="text" value={displayed.title} readOnly={Boolean(row)} required
@@ -354,11 +369,7 @@ export function SharePage() {
                                 onClick={() => setPreview({ row, category: id })}>{row.title}</button>
                               <SharedTaskActors task={row} />
                             </div>
-                            <p className="share-list-meta">
-                              {row.status === 'draft' ? '임시저장' : '저장 완료'}
-                              {row.date && <time dateTime={row.date}>{row.date}</time>}
-                            </p>
-                            {row.content && <p className="share-list-details">{row.content}</p>}
+                            <SharedTaskListDetails task={row} />
                           </li>
                         ))}
                       </ul>

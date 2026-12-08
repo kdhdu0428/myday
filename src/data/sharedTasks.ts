@@ -21,6 +21,8 @@ export type SharedTask = {
   created_by_name?: string | null
   updated_by_name?: string | null
   deleted_by_name?: string | null
+  group_id?: string | null
+  group_name?: string | null
 }
 
 export function inSharedTaskCategory(task: SharedTask, category: SharedTaskCategory) {
@@ -33,7 +35,7 @@ type SharedTaskQuery =
   | { status: 'error'; message: string }
   | { status: 'ready'; rows: SharedTask[]; hasActorColumns: boolean }
 
-export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 0, deleted = false) {
+export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 0, deleted = false, includeGroupName = true) {
   const [result, setResult] = useState<SharedTaskQuery>({ status: 'loading' })
 
   useEffect(() => {
@@ -51,9 +53,12 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
       const pageSize = 500
       let hasDeletionColumns = true
       let hasActorColumns = true
+      let hasGroupColumns = true
       try {
         for (let offset = 0; !signal.aborted;) {
-          const columns = 'id,category,title,date,content,notes,status,created_at,updated_at'
+          const baseColumns = 'id,category,title,date,content,notes,status,created_at,updated_at'
+          const groupColumns = includeGroupName ? ',group_id,group_name:shared_task_group_name' : ',group_id'
+          const columns = hasGroupColumns ? baseColumns + groupColumns : baseColumns
           const table = supabase.from('shared_tasks')
           const selection = hasActorColumns
             ? table.select(`${columns},deleted_at,created_by_name,updated_by_name,deleted_by_name`)
@@ -65,7 +70,13 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
             .abortSignal(signal)
           if (hasDeletionColumns) query.eq('is_deleted', deleted)
           const { data, error } = await (savedOnly ? query.eq('status', 'saved') : query)
+            .overrideTypes<SharedTask[], { merge: false }>()
           if (signal.aborted) return
+          if (error?.code === '42703' && hasGroupColumns && offset === 0 &&
+              /group_id|shared_task_group_name/.test(error.message)) {
+            hasGroupColumns = false
+            continue
+          }
           if (error?.code === '42703' && hasActorColumns && offset === 0) {
             hasActorColumns = false
             continue
@@ -106,7 +117,7 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
       controller.abort()
       window.removeEventListener('pageshow', reloadRestoredPage)
     }
-  }, [enabled, savedOnly, revision, deleted])
+  }, [enabled, savedOnly, revision, deleted, includeGroupName])
 
   return result
 }

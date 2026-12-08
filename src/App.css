@@ -226,7 +226,7 @@ progress::-moz-progress-bar { background: #4d9771; border-radius: 1rem; }
   background: #194c36;
   color: white;
 }
-.dashboard .overview + .task-categories { padding-top: 1cm; }
+.dashboard .overview + .task-categories { padding-top: 1.25rem; }
 .dashboard .task-categories + .summaries { padding-top: 1cm; }
 .dashboard .day-card h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); margin: .25rem 0 1.2rem; }
 .dashboard .day-card time { color: #e1eddf; }

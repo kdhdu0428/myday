@@ -3,6 +3,7 @@ import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { AuthUserContext } from '../data/authUser'
 import type { TaskCategory } from '../data/home'
+import { useShareGroupOptions } from '../data/shareGroups'
 import { inSharedTaskCategory, sharedTaskCategories, useSharedTasks } from '../data/sharedTasks'
 import { getTaskPeriods, getTaskWeek, isDueInPeriod, taskListHref } from '../data/taskPeriods'
 import {
@@ -13,8 +14,11 @@ import {
   useDeletedTodos, useTodoMutation, useTodos,
 } from '../data/todos'
 import { TaskRegistrationForm } from './TaskRegistrationPage'
+import { SharedTaskActors } from './SharedTaskActors'
+import { SharedTaskListDetails } from './SharedTaskListDetails'
 import './TaskListPage.css'
 import './TaskRegistrationPage.css'
+import './SharePage.css'
 
 const statuses = ['전체', '미완료', '완료'] as const
 const taskPeriods = [
@@ -30,6 +34,50 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'UTC',
 })
 
+function SharedTaskGroupDialog({ title, groupId, options }: {
+  title: string
+  groupId: string | null | undefined
+  options: ReturnType<typeof useShareGroupOptions>
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const groups = options.status === 'ready' ? options.groups : []
+  const currentGroup = groups.find(({ id }) => id === groupId)
+  const label = currentGroup ? currentGroup.name || '제목 없음'
+    : groupId ? '그룹 지정됨' : groupId === null ? '그룹 미지정' : '그룹 확인 불가'
+
+  return (
+    <>
+      <button type="button" className="more-button task-group-label" aria-haspopup="dialog"
+        aria-label={`${title}의 그룹 선택 · ${label}`} onClick={() => dialog.current?.showModal()}>
+        {label}
+      </button>
+      <dialog ref={dialog} className="card task-registration-card task-registration-dialog"
+        aria-label={`${title}의 그룹 선택`} onClose={(event) => event.currentTarget.querySelector('form')?.reset()}>
+        <h2 className="task-registration-heading">그룹 선택</h2>
+        <form className="task-registration-fields task-group-assignment" onSubmit={(event) => event.preventDefault()}>
+          <p>{title}</p>
+          {options.status === 'loading' && <p role="status">그룹을 불러오는 중입니다.</p>}
+          {options.status === 'error' && <p role="alert">소속 그룹을 불러오지 못했습니다.</p>}
+          {options.status === 'ready' && (groups.length === 0 ? <p>참여 중인 그룹이 없습니다.</p> : (
+            <label>
+              소속 그룹
+              <select name="groupId" defaultValue={currentGroup?.id ?? ''}>
+                <option value="" disabled>그룹 선택</option>
+                {groups.map(({ id, name }) => <option key={id} value={id}>{name || '제목 없음'}</option>)}
+              </select>
+            </label>
+          ))}
+          <p>그룹을 저장하려면 데이터베이스에서 업무 수정 권한과 그룹 소속을 확인하는 설정이 필요합니다.</p>
+          <div className="task-registration-actions">
+            <button type="button" className="more-button" onClick={() => dialog.current?.close()}>취소</button>
+            <button type="submit" className="more-button" disabled>선택 완료</button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  )
+}
+
 export function TaskListPage({ category, selectedDate }: {
   category: TaskCategory | undefined
   selectedDate: string | null
@@ -42,7 +90,9 @@ export function TaskListPage({ category, selectedDate }: {
   const isPriority = categoryId === 'priority'
   const usesSupabase = !categoryId || Boolean(datePeriod) || isPriority
   const showsSharedTasks = !categoryId || Boolean(datePeriod) || categoryId === 'shared' || categoryId === 'projects'
-  const sharedQuery = useSharedTasks(showsSharedTasks, true)
+  const isSharedCategory = categoryId === 'shared'
+  const sharedQuery = useSharedTasks(showsSharedTasks, !isSharedCategory, 0, false, !isSharedCategory)
+  const groupOptions = useShareGroupOptions(categoryId === 'shared')
   const todoQuery = useTodos(usesSupabase, { live: true })
   const { isPending, run } = useTodoMutation()
   const registrationDialog = useRef<HTMLDialogElement>(null)
@@ -171,7 +221,7 @@ export function TaskListPage({ category, selectedDate }: {
 
   return (
     <>
-      <Header activeMenu="tasks" />
+      <Header activeMenu={isSharedCategory ? 'share' : 'tasks'} />
       <main className="shell dashboard task-page">
         <div className="task-page-heading">
           <div className="summary-title">
@@ -194,8 +244,19 @@ export function TaskListPage({ category, selectedDate }: {
               <Icon name="plus" />
               할 일 등록
             </button>
+          ) : category?.id === 'shared' ? (
+            <div className="task-heading-actions">
+              <a href="?view=share-groups" className="more-button task-add task-group-management-link">
+                <Icon name="users" />
+                그룹관리
+              </a>
+              <a href="?view=share" className="more-button task-add">
+                <Icon name="plus" />
+                할 일 등록
+              </a>
+            </div>
           ) : (
-            <a href={category?.id === 'shared' ? '?view=share' : '?view=task-register'} className="more-button task-add">
+            <a href="?view=task-register" className="more-button task-add">
               <Icon name="plus" />
               할 일 등록
             </a>
@@ -347,6 +408,9 @@ export function TaskListPage({ category, selectedDate }: {
             <div className="task-registration-fields">
               {sharedQuery.status === 'loading' && <p role="status">공유 업무를 불러오는 중이에요.</p>}
               {sharedQuery.status === 'error' && <p role="alert">{sharedQuery.message}</p>}
+              {isSharedCategory && sharedQuery.status === 'ready' && !sharedQuery.hasActorColumns && (
+                <p role="status">닉네임을 표시하려면 공유 업무 데이터베이스 설정을 업데이트해야 합니다.</p>
+              )}
               {sharedQuery.status === 'ready' && (['shared', 'projects'] as const)
                 .filter((id) => categoryId !== 'projects' || id === 'projects')
                 .map((id) => {
@@ -354,15 +418,27 @@ export function TaskListPage({ category, selectedDate }: {
                   return (
                     <section key={id} aria-labelledby={`task-list-shared-${id}`}>
                       <h3 id={`task-list-shared-${id}`}>{sharedTaskCategories[id].label}</h3>
-                      {rows.length === 0 ? <p>표시할 업무가 없어요.</p> : (
+                      {rows.length === 0 ? <p>{isSharedCategory ? '조회 결과가 없습니다.' : '표시할 업무가 없어요.'}</p> : (
                         <ul className="task-list">
-                          {rows.map(({ id, title, date, content, notes }) => (
-                            <li key={id} className="task-deleted-row">
+                          {rows.map((row) => (
+                            <li key={row.id} className="task-deleted-row">
                               <div>
-                                <h4>{title}</h4>
-                                {date ? <time dateTime={date}>{dateFormatter.format(new Date(date))}</time> : <small>날짜 미지정</small>}
-                                {content && <p className="task-row-details">{content}</p>}
-                                {notes && <p className="task-row-details">비고 {notes}</p>}
+                                <div className="task-shared-title">
+                                  <h4>{row.title}</h4>
+                                  {isSharedCategory && (
+                                    <>
+                                      <SharedTaskGroupDialog title={row.title} groupId={row.group_id} options={groupOptions} />
+                                      <SharedTaskActors task={row} />
+                                    </>
+                                  )}
+                                </div>
+                                {isSharedCategory ? <SharedTaskListDetails task={row} /> : (
+                                  <>
+                                    {row.date ? <time dateTime={row.date}>{dateFormatter.format(new Date(row.date))}</time> : <small>날짜 미지정</small>}
+                                    {row.content && <p className="task-row-details">{row.content}</p>}
+                                  </>
+                                )}
+                                {row.notes && <p className="task-row-details">비고 {row.notes}</p>}
                               </div>
                             </li>
                           ))}

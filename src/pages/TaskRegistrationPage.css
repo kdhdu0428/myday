@@ -48,8 +48,7 @@
   justify-self: end;
 }
 
-.task-registration-fields input,
-.task-registration-fields textarea {
+.task-registration-fields :is(input, textarea, select) {
   width: 100%;
   min-width: 0;
   padding: .65rem .8rem;
@@ -64,7 +63,7 @@
 
 .task-registration-fields textarea { resize: vertical; }
 
-.task-registration-fields :is(input, textarea):focus-visible {
+.task-registration-fields :is(input, textarea, select):focus-visible {
   outline: 2px solid #8a68b2;
   outline-offset: 2px;
 }

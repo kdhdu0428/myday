@@ -20,8 +20,9 @@
   gap: .5rem;
 }
 
-.home-map-detail {
+.home-action.home-map-detail {
   margin-inline-start: auto;
+  padding: .125rem .4rem;
   font-size: .875rem;
 }
 
