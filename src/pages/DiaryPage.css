@@ -65,7 +65,12 @@
 
 .diary-weather-details p { margin: 0; }
 
-.diary-weather-source { font-size: .75rem; color: #655e69; }
+.diary-weather-source {
+  justify-self: end;
+  text-align: right;
+  font-size: .75rem;
+  color: #655e69;
+}
 .diary-weather-source a { color: inherit; }
 
 .diary-lookup {

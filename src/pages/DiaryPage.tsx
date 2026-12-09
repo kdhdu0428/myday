@@ -219,6 +219,13 @@ export function DiaryPage() {
             </div>
           </div>
           <div className="diary-weather">
+            {showCurrentWeather && currentWeather && currentCondition && (
+              <small className="diary-weather-source">
+                날씨 데이터 <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a>
+                {' · '}<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>
+                {' · '}기온 반올림
+              </small>
+            )}
             <div className="diary-weather-row" role="group" aria-label="날씨">
               {showCurrentWeather && currentWeather && currentCondition && (
                 <div className="diary-weather-reading" role="status">
@@ -234,13 +241,6 @@ export function DiaryPage() {
                 {diaryWeatherOptions.map((option) => <option key={option}>{option}</option>)}
               </select>
             </div>
-            {showCurrentWeather && currentWeather && currentCondition && (
-              <small className="diary-weather-source">
-                날씨 데이터 <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a>
-                {' · '}<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a>
-                {' · '}기온 반올림
-              </small>
-            )}
             {showCurrentWeather && (
               <div className="diary-weather-details">
                 {currentWeatherState.status === 'loading' && <p role="status">현재 날씨를 확인하고 있습니다.</p>}
