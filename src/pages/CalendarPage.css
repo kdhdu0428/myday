@@ -115,6 +115,19 @@
 .calendar-day[aria-current="date"] .calendar-day-number { box-shadow: inset 0 0 0 1px currentColor; font-weight: 800; }
 .calendar-day[data-selection="middle"] { background: #e6f5ed; }
 .calendar-day[data-selection="end"] { border-radius: .55rem; background: var(--calendar-green); color: #fff; }
+.calendar-day[data-holiday] { --calendar-holiday-color: #a84550; }
+.calendar-day[data-holiday][data-selection="end"] { --calendar-holiday-color: #ffd0d0; }
+.calendar-day[data-holiday] :is(.calendar-day-number, .calendar-holidays) { color: var(--calendar-holiday-color); }
+.calendar-holidays {
+  display: grid;
+  gap: .1rem;
+  min-width: 0;
+  max-width: 100%;
+  font-size: .7rem;
+  line-height: 1.2;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
 
 .calendar-legend, .calendar-records { list-style: none; padding: 0; margin: 0; }
 .calendar-legend, .calendar-shared-info { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
@@ -168,6 +181,15 @@
 .calendar-month-cell:last-of-type { border-inline-end: 0; }
 .calendar-month-cell .calendar-day { min-height: 2rem; justify-items: start; padding: .12rem .3rem; font-size: .85rem; }
 .calendar-personal .calendar-month-cell .calendar-day { display: flex; flex-wrap: wrap; align-items: center; }
+.calendar-personal .calendar-month-cell .calendar-day[data-holiday] { display: grid; }
+.calendar-month-week:has(.calendar-day[data-holiday]) {
+  grid-template-rows: minmax(2rem, auto) repeat(3, 1.45rem) 1.45rem;
+}
+.calendar-month-week:has(.calendar-day[data-holiday]) .calendar-month-cell {
+  display: grid;
+  grid-template-rows: subgrid;
+}
+.calendar-month-week:has(.calendar-day[data-holiday]) .calendar-day { grid-row: 1; align-self: start; }
 
 .calendar-bar {
   z-index: 1;

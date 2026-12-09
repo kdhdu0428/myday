@@ -11,6 +11,7 @@ import { useCompletedDiaries } from '../data/diaryEntries'
 import { inSharedTaskCategory, useSharedTasks } from '../data/sharedTasks'
 import { taskListHref } from '../data/taskPeriods'
 import { saveTodoDetails, sortTodosByDueDate, useTodoMutation, useTodos } from '../data/todos'
+import { useKoreanHolidays } from '../data/useKoreanHolidays'
 import './BrowsePages.css'
 import './CalendarPage.css'
 
@@ -142,6 +143,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const savedDiaries = useCompletedDiaries(!isShared)
   const { isPending: isSavingTodo, run: runTodoMutation } = useTodoMutation()
   const [month, setMonth] = useState(calendarToday)
+  const holidays = useKoreanHolidays(month)
   const [selected, setSelected] = useState(+calendarToday)
   const [rangeMode, setRangeMode] = useState(false)
   const [choosingEnd, setChoosingEnd] = useState(false)
@@ -413,6 +415,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
 
   function renderDay(day: Date) {
     const value = +day
+    const holidayNames = holidays.get(inputDate(value)) ?? []
     const inSelection = isShared ? value === sharedDay : value >= start && value <= end
     const endpoint = isShared ? inSelection : value === start || value === end
     const types = isShared ? [] : [...new Set(
@@ -421,11 +424,15 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
 
     return <button type="button" className="calendar-day"
       data-weekday={day.getDay()} data-outside={day.getMonth() !== month.getMonth()}
+      data-holiday={holidayNames.length > 0 || undefined}
       data-selection={endpoint ? 'end' : inSelection ? 'middle' : undefined}
-      aria-label={[dateLabel(value), ...types.map(type => personalViewTypes[type].label)].join(', ')}
+      aria-label={[dateLabel(value), ...holidayNames, ...types.map(type => personalViewTypes[type].label)].join(', ')}
       aria-current={value === +calendarToday ? 'date' : undefined}
       aria-pressed={inSelection} onClick={() => selectDay(day)}>
       <span className="calendar-day-number">{day.getDate()}</span>
+      {holidayNames.length > 0 && <span className="calendar-holidays">
+        {holidayNames.map(name => <span key={name}>{name}</span>)}
+      </span>}
       {!isShared && <span className="calendar-day-dots" aria-hidden="true">
         {types.map(type => <span key={type} className="calendar-dot" data-tone={personalViewTypes[type].tone}
           data-shared={personalViewTypes[type].shared} />)}
