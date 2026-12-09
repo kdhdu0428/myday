@@ -12,7 +12,7 @@
 
 .home-groups-panel h2, .home-map-panel h2 { font-size: 1.125rem; }
 
-.home-groups-heading {
+.home-groups-heading, .home-map-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -69,6 +69,11 @@
 .home-group-icon svg { width: 1.15rem; height: 1.15rem; }
 
 .home-map-panel { min-width: 0; }
+
+.home-map-heading .home-action {
+  padding: .3rem .6rem;
+  font-size: .8125rem;
+}
 
 .home-map-search {
   display: grid;

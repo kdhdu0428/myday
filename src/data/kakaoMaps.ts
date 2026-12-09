@@ -56,7 +56,35 @@ export type KakaoPlace = {
 let sdkRequest: Promise<KakaoMaps> | undefined
 const timeoutMs = 12_000
 
+export class KakaoSdkError extends Error {
+  readonly reason: 'missing-key' | 'authentication' | 'domain' | 'services' | 'load'
+
+  constructor(reason: KakaoSdkError['reason']) {
+    super('Kakao Maps SDK: ' + reason)
+    this.reason = reason
+  }
+}
+
+async function diagnoseSdkFailure(url: string): Promise<KakaoSdkError> {
+  try {
+    // Script error events hide HTTP details. Try reading the provider response only after a failure.
+    const response = await fetch(url, { signal: AbortSignal.timeout(3000) })
+    if (!response.ok) {
+      const body = await response.json() as { msg?: unknown } | null
+      const message = typeof body?.msg === 'string' ? body.msg : ''
+      if (/domain mismatched|registered web domains/i.test(message)) return new KakaoSdkError('domain')
+      if (/invalid.{0,12}app.?key|app.?key.*(?:invalid|deactivated|does not exist)|InvalidAppKey/i.test(message)) {
+        return new KakaoSdkError('authentication')
+      }
+    }
+  } catch {
+    // Network and cross-origin failures may prevent reading the response.
+  }
+  return new KakaoSdkError('load')
+}
+
 export function loadKakaoMaps(key: string): Promise<KakaoMaps> {
+  if (!key.trim()) return Promise.reject(new KakaoSdkError('missing-key'))
   if (sdkRequest) return sdkRequest
 
   sdkRequest = new Promise<KakaoMaps>((resolve, reject) => {
@@ -65,32 +93,52 @@ export function loadKakaoMaps(key: string): Promise<KakaoMaps> {
     script.src = `https://dapi.kakao.com/v2/maps/sdk.js?${params}`
     script.async = true
 
-    function fail() {
+    let settled = false
+    function fail(reason: 'load' | 'services') {
+      if (settled) return
+      settled = true
       clearTimeout(timer)
       script.onload = null
       script.onerror = null
       script.remove()
-      reject(new Error('Kakao Maps SDK unavailable'))
+      if (reason === 'services') {
+        reject(new KakaoSdkError(reason))
+        return
+      }
+      void diagnoseSdkFailure(script.src).then(reject)
     }
 
-    const timer = setTimeout(fail, timeoutMs)
-    script.onerror = fail
+    const timer = setTimeout(() => fail('load'), timeoutMs)
+    script.onerror = () => fail('load')
     script.onload = () => {
       const maps = (window as Window & { kakao?: { maps?: Partial<KakaoMaps> & {
         load?: (onReady: () => void) => void
       } } }).kakao?.maps
       if (!maps?.load) {
-        fail()
+        fail('load')
         return
       }
-      maps.load(() => {
-        if (!maps.Map || !maps.services?.Places) {
-          fail()
-          return
-        }
-        clearTimeout(timer)
-        resolve(maps as KakaoMaps)
-      })
+      try {
+        maps.load(() => {
+          if (settled) return
+          if (typeof maps.Map !== 'function') {
+            fail('load')
+            return
+          }
+          if (typeof maps.services?.Places !== 'function' ||
+              typeof maps.services.Status?.OK !== 'string' || typeof maps.services.Status.ZERO_RESULT !== 'string') {
+            fail('services')
+            return
+          }
+          settled = true
+          clearTimeout(timer)
+          script.onload = null
+          script.onerror = null
+          resolve(maps as KakaoMaps)
+        })
+      } catch {
+        fail('load')
+      }
     }
     document.head.append(script)
   }).catch(error => {

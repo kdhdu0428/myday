@@ -344,8 +344,9 @@ button.groups-option {
   border-top: 1px solid #eee9ef;
 }
 
-.groups-members .groups-role {
+.groups-page .groups-remove-member {
   margin-inline-start: auto;
+  flex-shrink: 0;
 }
 
 .groups-role,
@@ -355,9 +356,18 @@ button.groups-option {
   font-weight: 650;
 }
 
+.groups-role,
+.groups-page .groups-remove-member {
+  padding: .2rem .55rem;
+  border-radius: 999px;
+  font-size: .8rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
 .groups-role {
   display: inline-block;
-  padding: .2rem .55rem;
+  flex-shrink: 0;
   background: #efedf0;
   color: #595260;
   white-space: nowrap;

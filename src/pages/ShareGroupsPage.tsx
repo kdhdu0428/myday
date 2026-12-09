@@ -8,7 +8,8 @@ import { supabase } from '../data/supabase'
 import './BrowsePages.css'
 import './ShareGroupsPage.css'
 
-type Action = 'create' | 'edit' | 'invite' | 'delete'
+type Action = 'create' | 'edit' | 'invite' | 'delete' | 'leave' | 'remove'
+type Member = Group['members'][number]
 type DiscoverableGroup = { id: string; title: string | null }
 type GroupDirectory =
   | { status: 'loading' | 'error' }
@@ -19,6 +20,8 @@ const actionLabels = {
   edit: '그룹수정',
   invite: '구성원 초대',
   delete: '그룹삭제',
+  leave: '그룹 나가기',
+  remove: '내보내기',
 }
 
 const successMessages = {
@@ -26,6 +29,8 @@ const successMessages = {
   edit: '그룹 정보를 수정했습니다.',
   invite: '구성원을 그룹에 추가했습니다.',
   delete: '그룹을 삭제했습니다.',
+  leave: '그룹에서 나갔습니다.',
+  remove: '팀원을 그룹에서 내보냈습니다.',
 }
 
 function getErrorMessage(code: string, action: Action) {
@@ -38,7 +43,9 @@ function getErrorMessage(code: string, action: Action) {
     return '구성원을 초대하지 못했습니다. 다시 시도해 주세요.'
   }
   if (code === 'PGRST202') return 'Supabase에 최신 그룹 관리 설정을 적용해 주세요.'
+  if (action === 'leave') return '그룹에서 나가지 못했습니다. 다시 시도해 주세요.'
   if (code === '42501') return '이 그룹을 관리할 권한이 없습니다.'
+  if (action === 'remove') return '팀원을 내보내지 못했습니다. 다시 시도해 주세요.'
   return '변경사항을 저장하지 못했습니다. 다시 시도해 주세요.'
 }
 
@@ -111,6 +118,7 @@ export function ShareGroupsPage({ initialGroupId = '' }: { initialGroupId?: stri
   const [dialogError, setDialogError] = useState('')
   const [action, setAction] = useState<Action>('create')
   const [target, setTarget] = useState<Group | null>(null)
+  const [targetMember, setTargetMember] = useState<Member | null>(null)
   const [dialogVersion, setDialogVersion] = useState(0)
   const keyword = search.trim().toLocaleLowerCase()
   const groupItems = groups.map((group, index) => ({ group, tone: tones[index % tones.length] }))
@@ -170,9 +178,10 @@ export function ShareGroupsPage({ initialGroupId = '' }: { initialGroupId?: stri
     setRevision((previous) => previous + 1)
   }
 
-  function openDialog(nextAction: Action) {
+  function openDialog(nextAction: Action, member: Member | null = null) {
     setAction(nextAction)
     setTarget(nextAction === 'create' ? null : selectedGroup)
+    setTargetMember(member)
     setDialogError('')
     setNotice('')
     setDialogVersion((previous) => previous + 1)
@@ -210,6 +219,7 @@ export function ShareGroupsPage({ initialGroupId = '' }: { initialGroupId?: stri
     event.preventDefault()
     const client = supabase
     if (!client || submitting.current || (action !== 'create' && !target)) return
+    if (action === 'remove' && (!target?.is_owner || !targetMember)) return
     if (action === 'invite' && (!user || !groups.some(({ id }) => id === target?.id))) {
       setDialogError(getErrorMessage('42501', action))
       return
@@ -243,6 +253,10 @@ export function ShareGroupsPage({ initialGroupId = '' }: { initialGroupId?: stri
             return client.rpc('add_share_group_member', { target_group_id: targetId, nickname })
           case 'delete':
             return client.rpc('delete_share_group', { target_group_id: targetId })
+          case 'leave':
+            return client.rpc('leave_share_group', { target_group_id: targetId })
+          case 'remove':
+            return client.rpc('remove_share_group_member', { target_group_id: targetId, target_user_id: targetMember?.id })
         }
       })()
 
@@ -251,7 +265,7 @@ export function ShareGroupsPage({ initialGroupId = '' }: { initialGroupId?: stri
         return
       }
       if (action === 'create') setSelectedId(result.data)
-      if (action === 'delete') {
+      if (action === 'delete' || action === 'leave') {
         setGroups((previous) => previous.filter(({ id }) => id !== targetId))
         setSelectedId('')
       }
@@ -341,8 +355,10 @@ export function ShareGroupsPage({ initialGroupId = '' }: { initialGroupId?: stri
                   onClick={() => openDialog('edit')}><Icon name="edit" /> 그룹수정</button>
                 <button className="more-button" type="button" aria-haspopup="dialog" disabled={!user || loading || !selectedGroup}
                   onClick={() => openDialog('invite')}><Icon name="userPlus" /> 구성원 초대</button>
-                <button className="more-button groups-delete" type="button" aria-haspopup="dialog" disabled={loading || !selectedGroup?.is_owner}
-                  onClick={() => openDialog('delete')}><Icon name="trash" /> 그룹삭제</button>
+                {selectedGroup && !selectedGroup.is_owner && (
+                  <button className="more-button groups-delete" type="button" aria-haspopup="dialog" disabled={!user || loading}
+                    onClick={() => openDialog('leave')}>{actionLabels.leave}</button>
+                )}
               </div>
             </header>
             {selected && selectedGroup && (
@@ -351,12 +367,18 @@ export function ShareGroupsPage({ initialGroupId = '' }: { initialGroupId?: stri
                   <div className="groups-summary-heading">
                     <GroupIcon tone={selected.tone} />
                     <div>
-                      <h3>
-                        <button className="groups-task-trigger" type="button" aria-haspopup="dialog"
-                          aria-label={`${selectedGroup.name} 업무 보기`} onClick={() => setTaskGroup(selectedGroup)}>
-                          {selectedGroup.name}
-                        </button>
-                      </h3>
+                      <div className="groups-actions">
+                        <h3>
+                          <button className="groups-task-trigger" type="button" aria-haspopup="dialog"
+                            aria-label={`${selectedGroup.name} 업무 보기`} onClick={() => setTaskGroup(selectedGroup)}>
+                            {selectedGroup.name}
+                          </button>
+                        </h3>
+                        {selectedGroup.is_owner && (
+                          <button className="more-button groups-delete" type="button" aria-haspopup="dialog" disabled={loading}
+                            onClick={() => openDialog('delete')}><Icon name="trash" /> 그룹삭제</button>
+                        )}
+                      </div>
                       {selectedGroup.description && <p>{selectedGroup.description}</p>}
                     </div>
                   </div>
@@ -384,6 +406,11 @@ export function ShareGroupsPage({ initialGroupId = '' }: { initialGroupId?: stri
                         <span className="groups-avatar" aria-hidden="true">{member.name[0]}</span>
                         <span>{member.name}{member.id === user?.id && ' (나)'}</span>
                         <RoleLabel admin={false} />
+                        {selectedGroup.is_owner && (
+                          <button className="more-button groups-delete groups-remove-member" type="button" aria-haspopup="dialog"
+                            aria-label={`${member.name} 내보내기`} disabled={loading}
+                            onClick={() => openDialog('remove', member)}>{actionLabels.remove}</button>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -472,10 +499,12 @@ export function ShareGroupsPage({ initialGroupId = '' }: { initialGroupId?: stri
               <label>초대할 사용자 닉네임<input name="nickname" required disabled={pending} /></label>
             )}
             {action === 'delete' && <p>‘{target?.name}’ 그룹과 구성원 정보를 삭제할까요?</p>}
+            {action === 'leave' && <p>‘{target?.name}’ 그룹에서 나갈까요?</p>}
+            {action === 'remove' && <p>‘{targetMember?.name}’ 님을 ‘{target?.name}’ 그룹에서 내보낼까요?</p>}
             {dialogError && <p role="alert">{dialogError}</p>}
             <div className="groups-actions">
               <button className="more-button" type="button" disabled={pending} onClick={() => dialog.current?.close()}>취소</button>
-              <button className={`more-button ${action === 'delete' ? 'groups-delete' : 'groups-add'}`} type="submit"
+              <button className={`more-button ${action === 'delete' || action === 'leave' || action === 'remove' ? 'groups-delete' : 'groups-add'}`} type="submit"
                 disabled={pending}>{pending ? '처리 중' : actionLabels[action]}</button>
             </div>
           </form>

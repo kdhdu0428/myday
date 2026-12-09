@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { loadKakaoMaps, searchKakaoPlaces } from '../data/kakaoMaps'
+import { KakaoSdkError, loadKakaoMaps, searchKakaoPlaces } from '../data/kakaoMaps'
 import type { KakaoMap, KakaoMaps, KakaoMarker, KakaoPlace, KakaoSearchPage } from '../data/kakaoMaps'
 import './HomeGroupsAndMap.css'
 
 const mapKey = (import.meta.env.VITE_KAKAO_MAP_JS_KEY as string | undefined)?.trim()
 const kakaoMapStatus = {
   loading: '지도를 불러오는 중입니다.',
-  unconfigured: '카카오맵 설정이 필요합니다.',
-  error: '지도를 불러오지 못했습니다.',
+  'missing-key': '장소 검색을 사용하려면 카카오맵 JavaScript 키를 설정해 주세요.',
+  authentication: '카카오맵 인증에 실패했습니다. JavaScript 키가 올바르고 활성 상태인지 확인해 주세요.',
+  domain: '카카오맵에 등록되지 않은 사이트입니다. 현재 접속 주소를 JavaScript SDK 도메인에 등록해 주세요.',
+  services: '카카오맵 장소 검색 라이브러리를 불러오지 못했습니다. 다시 시도해 주세요.',
+  load: '카카오맵을 불러오지 못했습니다. 네트워크 연결, JavaScript 키, SDK 도메인 및 카카오맵 사용 설정을 확인해 주세요.',
   ready: '',
 }
 
@@ -33,8 +36,9 @@ export function HomeMapPanel() {
   const mapElement = useRef<HTMLDivElement>(null)
   const resultList = useRef<HTMLUListElement>(null)
   const sessionRef = useRef<MapSession>(null)
+  const initializeMapRef = useRef<() => Promise<MapSession | null>>(null)
   const requestRef = useRef<{ keyword: string; page: number }>(null)
-  const [mapStatus, setMapStatus] = useState<keyof typeof kakaoMapStatus>(mapKey ? 'loading' : 'unconfigured')
+  const [mapStatus, setMapStatus] = useState<keyof typeof kakaoMapStatus>(mapKey ? 'loading' : 'missing-key')
   const [input, setInput] = useState('')
   const [result, setResult] = useState<SearchPage | null>(null)
   const [searchStatus, setSearchStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
@@ -45,9 +49,21 @@ export function HomeMapPanel() {
     if (!container || !mapKey) return
     let active = true
     let dispose: (() => void) | undefined
+    let initialization: Promise<MapSession | null> | undefined
 
-    void loadKakaoMaps(mapKey).then(sdk => {
-      if (!active) return
+    const initializeMap = () => {
+      if (initialization) return initialization
+      setMapStatus('loading')
+      initialization = loadKakaoMaps(mapKey).then(createSession).catch((error: unknown) => {
+        initialization = undefined
+        if (active) setMapStatus(error instanceof KakaoSdkError ? error.reason : 'load')
+        return null
+      })
+      return initialization
+    }
+
+    function createSession(sdk: KakaoMaps) {
+      if (!active || !container) return null
       const map = new sdk.Map(container, {
         center: new sdk.LatLng(37.5665, 126.9780),
         level: 6,
@@ -72,12 +88,15 @@ export function HomeMapPanel() {
         clearMarkers(session)
         map.removeControl(zoom)
       }
-    }).catch(() => {
-      if (active) setMapStatus('error')
-    })
+      return session
+    }
+
+    initializeMapRef.current = initializeMap
+    void initializeMap()
 
     return () => {
       active = false
+      initializeMapRef.current = null
       requestRef.current = null
       sessionRef.current = null
       dispose?.()
@@ -129,21 +148,30 @@ export function HomeMapPanel() {
   }
 
   async function search(keyword: string, page: number) {
-    const session = sessionRef.current
     const pending = requestRef.current
-    if (!session || !keyword || (pending?.keyword === keyword && pending.page === page) ||
-        (!pending && result?.keyword === keyword && result.page === page)) return
+    if (!keyword || (pending?.keyword === keyword && pending.page === page)) return
+    const initializeMap = initializeMapRef.current
+    if (!initializeMap) {
+      setSearchStatus('error')
+      return
+    }
 
     const request = { keyword, page }
     requestRef.current = request
     setSearchStatus('loading')
-    if (result?.keyword !== keyword) {
-      clearMarkers(session)
-      setSelectedId(null)
-      setResult(null)
-    }
-
     try {
+      const session = sessionRef.current ?? await initializeMap()
+      if (requestRef.current !== request) return
+      if (!session) {
+        setSearchStatus('error')
+        return
+      }
+      if (result?.keyword !== keyword) {
+        clearMarkers(session)
+        setSelectedId(null)
+        setResult(null)
+      }
+
       const data = await searchKakaoPlaces(session.places, session.sdk.services.Status, keyword, page)
       if (requestRef.current !== request) return
       displayPlaces(session, data.places)
@@ -165,11 +193,15 @@ export function HomeMapPanel() {
 
   return (
     <section className="card home-map-panel" aria-labelledby="home-map-title">
-      <h2 id="home-map-title">장소 검색</h2>
+      <div className="home-map-heading">
+        <h2 id="home-map-title">장소 검색</h2>
+        <a className="home-action" href="https://map.kakao.com/" target="_blank"
+          rel="noopener noreferrer" aria-label="상세검색 (새 탭에서 카카오맵 열기)">상세검색</a>
+      </div>
       <form className="home-map-search" role="search" aria-label="지도 장소 검색" onSubmit={submit}>
         <input type="search" value={input} onChange={event => setInput(event.target.value)}
-          placeholder="장소명, 지역명, 주소" aria-label="장소 검색어" disabled={mapStatus !== 'ready'} />
-        <button type="submit" className="home-action" disabled={mapStatus !== 'ready' || !input.trim()}>검색</button>
+          placeholder="장소명, 지역명, 주소" aria-label="장소 검색어" />
+        <button type="submit" className="home-action" disabled={!input.trim()}>검색</button>
       </form>
       <div className="home-map-frame">
         <div ref={mapElement} className="home-map-canvas" role="region" aria-label="카카오 지도" />
@@ -201,7 +233,9 @@ export function HomeMapPanel() {
         </>}
       </div>
       {searchStatus === 'loading' && <p className="home-map-status" role="status">장소를 검색하는 중입니다.</p>}
-      {searchStatus === 'error' && <p className="home-map-status" role="status">장소 검색에 실패했습니다. 다시 시도해 주세요.</p>}
+      {searchStatus === 'error' && <p className="home-map-status" role="status">
+        {mapStatus === 'missing-key' ? '카카오맵 설정을 완료한 후 검색해 주세요.' : '장소 검색에 실패했습니다. 다시 시도해 주세요.'}
+      </p>}
     </section>
   )
 }
