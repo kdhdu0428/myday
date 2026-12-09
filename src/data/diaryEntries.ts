@@ -51,12 +51,20 @@ export async function fetchDiaryEntry(userId: string, id: string, signal: AbortS
   return data
 }
 
-export async function persistDiaryEntry(userId: string | undefined, input: DiaryInput, id: string | null, status: DiaryStatus) {
+export async function persistDiaryEntry(userId: string | undefined, input: DiaryInput, id: string,
+  isNew: boolean, status: DiaryStatus, placeIds: string[]) {
   const signal = privateRequest(userId)
-  const values = { ...input, status }
-  const table = diaryTable()
-  const query = id ? table.update(values).eq('id', id).eq('user_id', userId) : table.insert({ ...values, user_id: userId })
-  const { error } = await query.select('id').abortSignal(signal).single()
+  if (!supabase) throw new Error('Supabase 연결 설정을 확인해 주세요.')
+  const { error } = await supabase.rpc('save_diary_with_places', {
+    p_id: id,
+    p_is_new: isNew,
+    p_date: input.date,
+    p_weather: input.weather,
+    p_emotion: input.emotion_diary,
+    p_gratitude: input.gratitude_diary,
+    p_status: status,
+    p_place_ids: placeIds,
+  }).abortSignal(signal)
   signal.throwIfAborted()
   if (error) throw error
 }

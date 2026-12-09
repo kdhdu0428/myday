@@ -1,10 +1,12 @@
 import { useContext, useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { Header } from '../components/Header'
+import { DiaryPlaceSearch } from '../components/DiaryPlaceSearch'
 import { Icon, type IconName } from '../components/Icon'
 import { AuthUserContext } from '../data/authUser'
 import { diaryDateKey, moods } from '../data/diaries'
 import { diaryWeatherOptions, fetchDiaryEntries, fetchDiaryEntry, persistDiaryEntry, removeDiaryEntry, type DiaryEntry, type DiaryStatus, type DiaryWeather } from '../data/diaryEntries'
 import { useCurrentWeather } from '../data/useCurrentWeather'
+import type { KakaoPlace } from '../data/kakaoMaps'
 import { getWeatherCondition } from '../data/weatherCodes'
 import './BrowsePages.css'
 import './DiaryPage.css'
@@ -47,6 +49,8 @@ export function DiaryPage() {
   const viewing = selectedId !== null
   const [pending, setPending] = useState<DiaryStatus | 'delete' | null>(null)
   const mutationLocked = useRef(false)
+  const newDiaryId = useRef<string>(null)
+  const [places, setPlaces] = useState<KakaoPlace[]>([])
   const [storageError, setStorageError] = useState('')
   const datePicker = useRef<HTMLInputElement>(null)
   const entryDateInput = useRef<HTMLInputElement>(null)
@@ -137,12 +141,13 @@ export function DiaryPage() {
     setPending(status)
     setStorageError('')
     try {
+      const diaryId = editingId ?? (newDiaryId.current ??= crypto.randomUUID())
       await persistDiaryEntry(userId, {
         date: entryDate,
         weather: weather || null,
         emotion_diary: emotion.trim(),
         gratitude_diary: gratitude.trim(),
-      }, editingId, status)
+      }, diaryId, editingId === null, status, places.map(place => place.id))
       clearEditor()
       setShowDateError(false)
       loadDate(query.date === null ? null : entryDate)
@@ -158,6 +163,8 @@ export function DiaryPage() {
 
   function editDiary(entry: DiaryEntry) {
     selectEntry(null)
+    newDiaryId.current = null
+    setPlaces([])
     setEditingEntry(entry)
     setEntryDate(entry.date)
     setEmotion(entry.emotion_diary ?? '')
@@ -168,6 +175,8 @@ export function DiaryPage() {
   }
 
   function clearEditor() {
+    newDiaryId.current = null
+    setPlaces([])
     setEditingEntry(null)
     setEntryDate(diaryDateKey(new Date()))
     setEmotion('')
@@ -209,8 +218,8 @@ export function DiaryPage() {
               {(!viewing || viewedEntry) && <time dateTime={headingDate}>{dateFormatter.format(new Date(headingDate))}</time>}
             </div>
           </div>
-          <div className="diary-weather" role="group" aria-label="날씨">
-            <div className="diary-weather-row">
+          <div className="diary-weather">
+            <div className="diary-weather-row" role="group" aria-label="날씨">
               {showCurrentWeather && currentWeather && currentCondition && (
                 <div className="diary-weather-reading" role="status">
                   <span className="weather-icon" data-icon={currentCondition.icon}><Icon name={currentCondition.icon} /></span>
@@ -263,6 +272,8 @@ export function DiaryPage() {
               <p id="diary-entry-date-error" role="alert">저장할 일기 날짜를 선택해 주세요.</p>
             )}
           </div>
+          {!viewing && <DiaryPlaceSearch key={editingId ?? 'new'} places={places}
+            onChange={setPlaces} disabled={pending !== null} />}
           <form className="diary-lookup" onSubmit={validateLookup} noValidate>
             <label htmlFor="diary-lookup-date">일기 조회</label>
             <div className="diary-lookup-controls">
