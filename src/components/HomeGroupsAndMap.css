@@ -34,11 +34,17 @@
 
 .home-group-list {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  align-items: start;
   gap: .5rem;
   margin: .875rem 0 0;
   padding: 0;
   list-style: none;
 }
+
+.home-group-list > li { grid-column: 1; }
+.home-group-list > .home-group-project { grid-column: 2; }
 
 .home-group-item {
   display: flex;
@@ -64,6 +70,26 @@
   border-radius: .55rem;
   background: #deebfa;
   color: #395b77;
+}
+
+.home-group-list > li:nth-child(5n + 2) .home-group-icon {
+  background: #e0f1e7;
+  color: #286044;
+}
+
+.home-group-list > li:nth-child(5n + 3) .home-group-icon {
+  background: #eee5f7;
+  color: #62447c;
+}
+
+.home-group-list > li:nth-child(5n + 4) .home-group-icon {
+  background: #f9edda;
+  color: #7b541e;
+}
+
+.home-group-list > li:nth-child(5n + 5) .home-group-icon {
+  background: #f8e5e9;
+  color: #854253;
 }
 
 .home-group-icon svg { width: 1.15rem; height: 1.15rem; }

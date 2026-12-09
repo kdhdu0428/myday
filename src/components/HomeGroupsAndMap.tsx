@@ -46,7 +46,7 @@ export function HomeGroupsPanel() {
       {userId && groups && groups.length > 0 && (
         <ul className="home-group-list">
           {groups.map(group => (
-            <li key={group.id}>
+            <li key={group.id} className={group.name === '프로젝트1' ? 'home-group-project' : undefined}>
               <a className="home-group-item" href={`?view=share-groups&group=${encodeURIComponent(group.id)}`}>
                 <span className="home-group-icon"><Icon name="users" /></span>
                 <strong>{group.name}</strong>
