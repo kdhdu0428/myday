@@ -124,16 +124,16 @@ export function DiaryPlaceSearch({ place, disabled, onChange }: {
           onChange={event => setInput(event.target.value)} />
         <button type="submit" className="more-button" aria-haspopup="dialog" disabled={disabled}>검색</button>
       </form>
-      {isOpen && <dialog ref={showModal} className="diary-map-dialog" aria-labelledby="diary-place-results-title"
+      {isOpen && <dialog ref={showModal} className="diary-map-dialog"
+        aria-labelledby={showMap ? 'home-map-title' : 'diary-place-results-title'}
         onCancel={event => {
           event.preventDefault()
           closePopup()
         }}>
-        <div className="diary-map-header">
-          <h2 id="diary-place-results-title">{showMap ? '지도' : '장소 검색 결과'}</h2>
-          <button type="button" className="more-button" onClick={closePopup}>닫기</button>
-        </div>
-        {showMap ? <HomeMapPanel /> : <>
+        {showMap ? <HomeMapPanel onClose={closePopup} /> : <>
+          <div className="diary-map-header">
+            <h2 id="diary-place-results-title">장소 검색 결과</h2>
+          </div>
           <form className="diary-place-controls" onSubmit={event => submit(event, query)}>
             <input type="text" aria-label="장소 검색어" placeholder="장소명, 지역명, 주소"
               value={query} onChange={event => setQuery(event.target.value)} />
@@ -176,7 +176,10 @@ export function DiaryPlaceSearch({ place, disabled, onChange }: {
             <label htmlFor="diary-place-display-name">일기에 표시할 이름</label>
             <input id="diary-place-display-name" value={selectedPlace.name} readOnly />
           </>}
-          <button type="button" className="more-button" disabled={!canConfirm} onClick={confirmPlace}>확인</button>
+          <div className="diary-place-controls">
+            <button type="button" className="more-button" disabled={!canConfirm} onClick={confirmPlace}>확인</button>
+            <button type="button" className="more-button diary-place-close" onClick={closePopup}>닫기</button>
+          </div>
         </div>}
       </dialog>}
     </section>

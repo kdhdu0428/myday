@@ -96,9 +96,20 @@
 
 .home-map-panel { min-width: 0; }
 
+.home-map-heading-actions {
+  display: flex;
+  gap: .45rem;
+  flex-shrink: 0;
+}
+
 .home-map-heading .home-action {
   padding: .3rem .6rem;
   font-size: .8125rem;
+}
+
+.home-map-close.home-action {
+  background: #306c50;
+  color: #fff;
 }
 
 .home-map-search {

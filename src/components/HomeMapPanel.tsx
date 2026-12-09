@@ -32,7 +32,7 @@ function clearMarkers(session: MapSession) {
   session.markers.clear()
 }
 
-export function HomeMapPanel() {
+export function HomeMapPanel({ onClose }: { onClose?: () => void }) {
   const mapElement = useRef<HTMLDivElement>(null)
   const resultList = useRef<HTMLUListElement>(null)
   const sessionRef = useRef<MapSession>(null)
@@ -194,9 +194,12 @@ export function HomeMapPanel() {
   return (
     <section className="card home-map-panel" aria-labelledby="home-map-title">
       <div className="home-map-heading">
-        <h2 id="home-map-title">장소 검색</h2>
-        <a className="home-action" href="https://map.kakao.com/" target="_blank"
-          rel="noopener noreferrer" aria-label="상세검색 (새 탭에서 카카오맵 열기)">상세검색</a>
+        <h2 id="home-map-title">{onClose ? '지도 (장소 검색)' : '장소 검색'}</h2>
+        <div className="home-map-heading-actions">
+          <a className="home-action" href="https://map.kakao.com/" target="_blank"
+            rel="noopener noreferrer" aria-label="상세검색 (새 탭에서 카카오맵 열기)">상세검색</a>
+          {onClose && <button type="button" className="home-action home-map-close" onClick={onClose}>닫기</button>}
+        </div>
       </div>
       <form className="home-map-search" role="search" aria-label="지도 장소 검색" onSubmit={submit}>
         <input type="search" value={input} onChange={event => setInput(event.target.value)}

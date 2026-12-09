@@ -318,6 +318,11 @@
   margin-block-start: .75rem;
 }
 
+.diary-place-close.more-button {
+  background: #fff;
+  border: 1px solid #d9c6ed;
+}
+
 .diary-place-list {
   display: grid;
   gap: .4rem;
