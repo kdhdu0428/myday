@@ -244,11 +244,6 @@ export function DiaryPage() {
               </div>
             )}
           </div>
-          {showCurrentWeather && (
-            <div className="diary-weather-attribution">
-              <small>날씨 조회 시 소수점 둘째 자리로 반올림한 위치 좌표가 Open-Meteo에 전달됩니다.</small>
-            </div>
-          )}
           <div className="diary-entry-date">
             <label htmlFor="diary-entry-date">일기 날짜</label>
             <input
