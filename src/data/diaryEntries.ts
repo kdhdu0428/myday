@@ -13,10 +13,13 @@ export type DiaryEntry = {
   emotion_diary: string | null
   gratitude_diary: string | null
   status: DiaryStatus
+  diary_places?: { kakao_place_id: string; display_name: string | null }[]
 }
 
+export type DiaryPlace = { id: string; displayName: string }
+
 export type DiaryStatus = 'draft' | 'completed'
-type DiaryInput = Omit<DiaryEntry, 'id' | 'status'>
+type DiaryInput = Omit<DiaryEntry, 'id' | 'status' | 'diary_places'>
 const columns = 'id,date,weather,emotion_diary,gratitude_diary,status'
 
 function diaryTable() {
@@ -24,14 +27,17 @@ function diaryTable() {
   return supabase.from('diaries')
 }
 
-export async function fetchDiaryEntries(userId: string, date: string | null, signal: AbortSignal, completedOnly = false): Promise<DiaryEntry[]> {
+export async function fetchDiaryEntries(userId: string, date: string | null, signal: AbortSignal,
+  { completedOnly = false, includePlaces = false } = {}): Promise<DiaryEntry[]> {
   signal = privateRequest(userId, signal)
   const entries: DiaryEntry[] = []
   const pageSize = 100
   let lastId: string | undefined
 
   while (!signal.aborted) {
-    const query = diaryTable().select(columns).eq('user_id', userId).order('id').limit(pageSize).abortSignal(signal)
+    const table = diaryTable()
+    const selection = includePlaces ? table.select(`${columns},diary_places(kakao_place_id,display_name)`) : table.select(columns)
+    const query = selection.eq('user_id', userId).order('id').limit(pageSize).abortSignal(signal)
     if (date) query.eq('date', date)
     if (completedOnly) query.eq('status', 'completed')
     const { data, error } = await (lastId ? query.gt('id', lastId) : query)
@@ -52,10 +58,10 @@ export async function fetchDiaryEntry(userId: string, id: string, signal: AbortS
 }
 
 export async function persistDiaryEntry(userId: string | undefined, input: DiaryInput, id: string,
-  isNew: boolean, status: DiaryStatus, placeIds: string[]) {
+  isNew: boolean, status: DiaryStatus, places: DiaryPlace[]) {
   const signal = privateRequest(userId)
   if (!supabase) throw new Error('Supabase 연결 설정을 확인해 주세요.')
-  const { error } = await supabase.rpc('save_diary_with_places', {
+  const { error } = await supabase.rpc('save_diary_with_named_places', {
     p_id: id,
     p_is_new: isNew,
     p_date: input.date,
@@ -63,7 +69,7 @@ export async function persistDiaryEntry(userId: string | undefined, input: Diary
     p_emotion: input.emotion_diary,
     p_gratitude: input.gratitude_diary,
     p_status: status,
-    p_place_ids: placeIds,
+    p_places: places.map(place => ({ kakao_place_id: place.id, display_name: place.displayName })),
   }).abortSignal(signal)
   signal.throwIfAborted()
   if (error) throw error
@@ -83,7 +89,7 @@ export function useCompletedDiaries(enabled = true) {
   useEffect(() => {
     if (!enabled || !userId) return
     const request = new AbortController()
-    fetchDiaryEntries(userId, null, request.signal, true).then(
+    fetchDiaryEntries(userId, null, request.signal, { completedOnly: true }).then(
       rows => { if (!request.signal.aborted) setEntries(rows) },
       () => { if (!request.signal.aborted) setEntries(null) },
     )

@@ -4,9 +4,9 @@ import { DiaryPlaceSearch } from '../components/DiaryPlaceSearch'
 import { Icon, type IconName } from '../components/Icon'
 import { AuthUserContext } from '../data/authUser'
 import { diaryDateKey, moods } from '../data/diaries'
-import { diaryWeatherOptions, fetchDiaryEntries, fetchDiaryEntry, persistDiaryEntry, removeDiaryEntry, type DiaryEntry, type DiaryStatus, type DiaryWeather } from '../data/diaryEntries'
+import { diaryWeatherOptions, fetchDiaryEntries, fetchDiaryEntry, persistDiaryEntry, removeDiaryEntry, type DiaryEntry, type DiaryPlace, type DiaryStatus, type DiaryWeather } from '../data/diaryEntries'
+import { loadKakaoMaps, searchKakaoPlaces } from '../data/kakaoMaps'
 import { useCurrentWeather } from '../data/useCurrentWeather'
-import type { KakaoPlace } from '../data/kakaoMaps'
 import { getWeatherCondition } from '../data/weatherCodes'
 import './BrowsePages.css'
 import './DiaryPage.css'
@@ -44,13 +44,14 @@ export function DiaryPage() {
   const editingId = editingEntry?.id ?? null
   const [query, setQuery] = useState<{ date: string | null }>({ date: null })
   const [savedDiaries, setSavedDiaries] = useState<DiaryEntry[] | null | undefined>()
+  const [officialPlaceNames, setOfficialPlaceNames] = useState<Record<string, string>>({})
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [viewedEntry, setViewedEntry] = useState<DiaryEntry | null | undefined>()
   const viewing = selectedId !== null
   const [pending, setPending] = useState<DiaryStatus | 'delete' | null>(null)
   const mutationLocked = useRef(false)
   const newDiaryId = useRef<string>(null)
-  const [places, setPlaces] = useState<KakaoPlace[]>([])
+  const [places, setPlaces] = useState<DiaryPlace[]>([])
   const [storageError, setStorageError] = useState('')
   const datePicker = useRef<HTMLInputElement>(null)
   const entryDateInput = useRef<HTMLInputElement>(null)
@@ -73,7 +74,7 @@ export function DiaryPage() {
   useEffect(() => {
     if (!userId) return
     const request = new AbortController()
-    fetchDiaryEntries(userId, query.date, request.signal).then(
+    fetchDiaryEntries(userId, query.date, request.signal, { includePlaces: true }).then(
       (entries) => {
         if (request.signal.aborted) return
         setSavedDiaries(entries)
@@ -83,6 +84,37 @@ export function DiaryPage() {
     )
     return () => request.abort()
   }, [query, userId])
+
+  useEffect(() => {
+    const labels = new Map<string, string>()
+    for (const entry of savedDiaries ?? []) {
+      for (const place of entry.diary_places ?? []) {
+        if (place.display_name) labels.set(place.kakao_place_id, place.display_name)
+      }
+    }
+    if (labels.size === 0) return
+
+    const request = new AbortController()
+    async function lookupNames() {
+      const sdk = await loadKakaoMaps(import.meta.env.VITE_KAKAO_MAP_JS_KEY ?? '')
+      const service = new sdk.services.Places()
+      for (const [id, label] of labels) {
+        if (request.signal.aborted) return
+        try {
+          const { places } = await searchKakaoPlaces(service, sdk.services.Status, label, 1)
+          const match = places.find(place => place.id === id)
+          if (match && !request.signal.aborted) {
+            setOfficialPlaceNames(names => ({ ...names, [id]: match.name }))
+          }
+        } catch {
+          // A failed lookup leaves the user-entered name visible.
+        }
+      }
+    }
+
+    void lookupNames().catch(() => { /* The saved names remain available when the SDK fails. */ })
+    return () => request.abort()
+  }, [savedDiaries])
 
   useEffect(() => {
     if (!selectedId || !userId) return
@@ -147,7 +179,7 @@ export function DiaryPage() {
         weather: weather || null,
         emotion_diary: emotion.trim(),
         gratitude_diary: gratitude.trim(),
-      }, diaryId, editingId === null, status, places.map(place => place.id))
+      }, diaryId, editingId === null, status, places)
       clearEditor()
       setShowDateError(false)
       loadDate(query.date === null ? null : entryDate)
@@ -380,30 +412,44 @@ export function DiaryPage() {
             <p>{query.date === null ? '저장된 일기가 없습니다.' : '선택한 날짜에 저장된 일기가 없습니다.'}</p>
           ) : (
             <ul>
-              {savedDiaries.map((entry) => (
-                <li key={entry.id} className="diary-archive-entry">
-                  <details>
-                    <summary onClick={() => {
-                      if (pending !== null) return
-                      if (selectedId === entry.id) heading.current?.focus()
-                      else selectEntry(entry.id)
-                    }}>
-                      <time dateTime={entry.date}>{dateFormatter.format(new Date(entry.date))}</time>
-                      <span className="diary-archive-preview">{entry.emotion_diary || entry.gratitude_diary}</span>
-                      {entry.status === 'draft' && <small>임시저장</small>}
-                    </summary>
-                    {entry.weather && <p>날씨 {entry.weather}</p>}
-                    {entry.emotion_diary && <div><h3>감정 일기</h3><p>{entry.emotion_diary}</p></div>}
-                    {entry.gratitude_diary && <div><h3>감사 일기</h3><p>{entry.gratitude_diary}</p></div>}
-                  </details>
-                  <div className="diary-archive-actions">
-                    <button type="button" className="more-button" aria-label={`${entry.date} 일기 수정`}
-                      disabled={pending !== null} onClick={() => editDiary(entry)}>일기 수정</button>
-                    <button type="button" className="more-button diary-delete" aria-label={`${entry.date} 일기 삭제`}
-                      disabled={pending !== null} onClick={() => deleteDiary(entry.id)}>삭제</button>
-                  </div>
-                </li>
-              ))}
+              {savedDiaries.map(entry => {
+                const namedPlaces = entry.diary_places?.filter(place => officialPlaceNames[place.kakao_place_id]) ?? []
+                return (
+                  <li key={entry.id} className="diary-archive-entry">
+                    <details>
+                      <summary onClick={() => {
+                        if (pending !== null) return
+                        if (selectedId === entry.id) heading.current?.focus()
+                        else selectEntry(entry.id)
+                      }}>
+                        <time dateTime={entry.date}>{dateFormatter.format(new Date(entry.date))}</time>
+                        <span className="diary-archive-preview">{entry.emotion_diary || entry.gratitude_diary}</span>
+                        {entry.status === 'draft' && <small>임시저장</small>}
+                      </summary>
+                      {entry.weather && <p>날씨 {entry.weather}</p>}
+                      {entry.emotion_diary && <div><h3>감정 일기</h3><p>{entry.emotion_diary}</p></div>}
+                      {entry.gratitude_diary && <div><h3>감사 일기</h3><p>{entry.gratitude_diary}</p></div>}
+                    </details>
+                    <div className="diary-archive-actions">
+                      <button type="button" className="more-button" aria-label={`${entry.date} 일기 수정`}
+                        disabled={pending !== null} onClick={() => editDiary(entry)}>일기 수정</button>
+                      <button type="button" className="more-button diary-delete" aria-label={`${entry.date} 일기 삭제`}
+                        disabled={pending !== null} onClick={() => deleteDiary(entry.id)}>삭제</button>
+                    </div>
+                    {namedPlaces.length > 0 && (
+                      <div className="diary-archive-places">
+                        <span>방문 장소</span>
+                        {namedPlaces.map(({ kakao_place_id }) => (
+                          <a key={kakao_place_id} href={`https://place.map.kakao.com/${encodeURIComponent(kakao_place_id)}`}
+                            target="_blank" rel="noopener noreferrer">
+                            {officialPlaceNames[kakao_place_id]}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           )}
         </section>
