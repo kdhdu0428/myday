@@ -3,18 +3,11 @@ import type { FormEvent } from 'react'
 import type { SignUpWithPasswordCredentials } from '@supabase/supabase-js'
 import { Header } from '../components/Header'
 import { supabase } from '../data/supabase'
+import { isNicknameAvailable, nicknameCheckFailed, nicknameInUse } from '../data/nicknames'
 import './AuthPage.css'
 
 type SignupField = 'email' | 'password' | 'passwordConfirmation' | 'nickname'
 type SignupErrors = Partial<Record<SignupField, string>>
-const nicknameInUse = '중복된 닉네임입니다'
-const nicknameCheckFailed = '닉네임을 확인하지 못했습니다. 다시 시도해 주세요.'
-
-async function isNicknameAvailable(nickname: string) {
-  const result = await supabase?.rpc('is_nickname_available', { candidate: nickname })
-  if (result?.error || typeof result?.data !== 'boolean') throw new Error(nicknameCheckFailed)
-  return result.data
-}
 
 function prepareSignup(form: HTMLFormElement) {
   const fields = form.elements

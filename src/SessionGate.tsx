@@ -8,6 +8,7 @@ import { supabase } from './data/supabase'
 import { AuthPage } from './pages/AuthPage'
 import { PasswordResetPage } from './pages/PasswordResetPage'
 import { RecoveryCodePage } from './pages/RecoveryCodePage'
+import { ChangeNicknamePage } from './pages/ChangeNicknamePage'
 import { CalendarPage } from './pages/CalendarPage'
 import { DiaryPage } from './pages/DiaryPage'
 import { SharePage } from './pages/SharePage'
@@ -22,6 +23,7 @@ function getCurrentPage(params: URLSearchParams) {
     case 'login': return <AuthPage mode="login" />
     case 'signup': return <AuthPage mode="signup" />
     case 'recovery-code': return <RecoveryCodePage />
+    case 'change-nickname': return <ChangeNicknamePage />
     case 'share': return <SharePage />
     case 'share-groups': return <ShareGroupsPage initialGroupId={params.get('group') ?? ''} />
     case 'tasks': return (

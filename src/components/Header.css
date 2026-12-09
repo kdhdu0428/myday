@@ -48,7 +48,22 @@
 
 .header-user-actions { display: flex; justify-content: flex-end; gap: .5rem; }
 .header-user-panel .header-user-actions { gap: 1.25rem; }
-.header-recovery-link { text-align: center; text-decoration: none; }
+.header-account-link { text-align: center; text-decoration: none; }
+
+.header-user-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.header-user-name strong { min-width: 0; }
+
+.header-change-nickname.more-button {
+  flex-shrink: 0;
+  padding: .3rem .5rem;
+  font-size: .75rem;
+}
 
 .header-withdraw-dialog {
   width: min(25rem, calc(100vw - 2rem));
@@ -61,6 +76,8 @@
 .header-signout-button.more-button {
   border: 1px solid #d8c6eb;
   background: transparent;
+  text-decoration: underline;
+  text-underline-offset: .3em;
 }
 
 @media (max-width: 43rem) {

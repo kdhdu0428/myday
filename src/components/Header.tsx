@@ -1,4 +1,4 @@
-import { useContext, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { Icon } from './Icon'
 import { AuthUserContext } from '../data/authUser'
@@ -22,9 +22,22 @@ function UserMenu({ user }: { user: User }) {
   const [isWithdrawing, setIsWithdrawing] = useState(false)
   const [error, setError] = useState('')
   const [withdrawalError, setWithdrawalError] = useState('')
+  const userMenu = useRef<HTMLDetailsElement>(null)
   const withdrawalDialog = useRef<HTMLDialogElement>(null)
   const displayName = user.user_metadata.display_name
   const nickname = (typeof displayName === 'string' && displayName.trim()) || '사용자'
+
+  useEffect(() => {
+    function closeOnOutsideClick(event: MouseEvent) {
+      const menu = userMenu.current
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) {
+        menu.open = false
+      }
+    }
+
+    document.addEventListener('click', closeOnOutsideClick, true)
+    return () => document.removeEventListener('click', closeOnOutsideClick, true)
+  }, [])
 
   async function signOut() {
     if (isSigningOut) return
@@ -71,14 +84,17 @@ function UserMenu({ user }: { user: User }) {
   }
 
   return (
-    <details className="header-user">
+    <details ref={userMenu} className="header-user">
       <summary className="menu-item">
         <span>{nickname}</span>
       </summary>
       <div className="card header-user-panel">
-        <strong>{nickname}</strong>
+        <div className="header-user-name">
+          <strong>{nickname}</strong>
+          <a className="more-button header-account-link header-change-nickname" href="?view=change-nickname">닉네임 변경</a>
+        </div>
         <p>{user.email}</p>
-        <a className="more-button header-recovery-link" href="?view=recovery-code">복구 코드 발급</a>
+        <a className="more-button header-account-link" href="?view=recovery-code">복구 코드 발급</a>
         <div className="header-user-actions">
           <button className="more-button header-withdraw-button" type="button" disabled={isSigningOut}
             onClick={() => {

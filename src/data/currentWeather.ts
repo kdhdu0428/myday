@@ -8,6 +8,31 @@ export type CurrentWeather = {
   fetchedAt: number
 }
 
+export function readSessionWeather(key: string): CurrentWeather | undefined {
+  try {
+    const weather: Partial<CurrentWeather> | null = JSON.parse(sessionStorage.getItem(key) ?? 'null')
+    if (!weather) return
+    const { temperature, code, fetchedAt } = weather
+    const now = Date.now()
+    if (typeof temperature === 'number' && Number.isFinite(temperature) &&
+        typeof code === 'number' && Number.isInteger(code) &&
+        typeof fetchedAt === 'number' && Number.isFinite(fetchedAt) &&
+        fetchedAt <= now && now - fetchedAt < WEATHER_REFRESH_MS) {
+      return { temperature, code, fetchedAt }
+    }
+  } catch {
+    // Weather remains available when session storage is blocked.
+  }
+}
+
+export function saveSessionWeather(key: string, weather: CurrentWeather) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(weather))
+  } catch {
+    // Weather remains available when session storage is blocked.
+  }
+}
+
 let cached: { location: WeatherLocation; weather: CurrentWeather } | undefined
 const pending = new Map<string, {
   controller: AbortController

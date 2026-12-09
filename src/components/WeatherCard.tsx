@@ -1,9 +1,12 @@
+import { useContext } from 'react'
+import { AuthUserContext } from '../data/authUser'
 import { useCurrentWeather } from '../data/useCurrentWeather'
 import { getWeatherCondition } from '../data/weatherCodes'
 import { Icon } from './Icon'
 
 export function WeatherCard() {
-  const { state, retry } = useCurrentWeather()
+  const user = useContext(AuthUserContext)
+  const { state, retry } = useCurrentWeather(true, user ? `home-weather:${user.id}` : undefined)
   const weather = 'weather' in state ? state.weather : undefined
   const condition = weather && getWeatherCondition(weather.code)
 
