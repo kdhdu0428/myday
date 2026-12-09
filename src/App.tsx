@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Header } from './components/Header'
-import { HomeGroupsPanel, HomeMapPanel } from './components/HomeGroupsAndMap'
+import { HomeGroupsPanel } from './components/HomeGroupsAndMap'
+import { HomeMapPanel } from './components/HomeMapPanel'
 import { DiaryCard, TasksCard } from './components/SummaryCards'
 import { TaskCategoryCards } from './components/TaskCategoryCards'
 import { WeatherCard } from './components/WeatherCard'

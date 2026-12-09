@@ -1,5 +1,4 @@
 import { useContext, useEffect, useState } from 'react'
-import mapPreview from '../assets/home-map-preview.webp'
 import { AuthUserContext } from '../data/authUser'
 import { listShareGroups, type Group } from '../data/shareGroups'
 import { Icon } from './Icon'
@@ -48,24 +47,14 @@ export function HomeGroupsPanel() {
         <ul className="home-group-list">
           {groups.map(group => (
             <li key={group.id}>
-              <span className="home-group-icon"><Icon name="users" /></span>
-              <strong>{group.name}</strong>
+              <a className="home-group-item" href={`?view=share-groups&group=${encodeURIComponent(group.id)}`}>
+                <span className="home-group-icon"><Icon name="users" /></span>
+                <strong>{group.name}</strong>
+              </a>
             </li>
           ))}
         </ul>
       )}
-    </section>
-  )
-}
-
-export function HomeMapPanel() {
-  return (
-    <section className="card home-map-panel" aria-labelledby="home-map-title">
-      <header className="home-map-heading">
-        <h2 id="home-map-title">지도 미리보기</h2>
-        <button type="button" className="home-action home-map-detail">상세보기</button>
-      </header>
-      <img src={mapPreview} alt="강과 도로, 공원을 그린 예시 지도" width={1536} height={1024} loading="lazy" />
     </section>
   )
 }

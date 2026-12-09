@@ -23,7 +23,7 @@ function getCurrentPage(params: URLSearchParams) {
     case 'signup': return <AuthPage mode="signup" />
     case 'recovery-code': return <RecoveryCodePage />
     case 'share': return <SharePage />
-    case 'share-groups': return <ShareGroupsPage />
+    case 'share-groups': return <ShareGroupsPage initialGroupId={params.get('group') ?? ''} />
     case 'tasks': return (
       <TaskListPage
         category={taskCategories.find(({ id }) => id === params.get('category'))}

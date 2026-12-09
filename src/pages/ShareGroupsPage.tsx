@@ -1,8 +1,9 @@
-import { useContext, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Header } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { AuthUserContext } from '../data/authUser'
 import { listShareGroups, type Group } from '../data/shareGroups'
+import { inSharedTaskCategory, sharedTaskCategories, useSharedTasks } from '../data/sharedTasks'
 import { supabase } from '../data/supabase'
 import './BrowsePages.css'
 import './ShareGroupsPage.css'
@@ -51,7 +52,46 @@ function GroupIcon({ tone }: { tone: string }) {
 
 const tones = ['purple', 'blue', 'pink']
 
-export function ShareGroupsPage() {
+function GroupTasksDialog({ group, onClose }: { group: Group; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const groupIds = useMemo(() => [group.id], [group.id])
+  const query = useSharedTasks(true, true, 0, false, false, groupIds)
+  const tasks = query.status === 'ready' ? query.rows.filter(task => task.group_id === group.id) : []
+
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+
+  return (
+    <dialog ref={dialog} className="groups-dialog groups-tasks-dialog"
+      aria-labelledby="group-tasks-title" onClose={onClose}>
+      <header className="groups-page-heading">
+        <h2 id="group-tasks-title">{group.name} 업무</h2>
+        <button className="more-button" type="button" autoFocus onClick={() => dialog.current?.close()}>닫기</button>
+      </header>
+      {query.status === 'loading' && <p role="status">그룹 업무를 불러오는 중입니다.</p>}
+      {query.status === 'error' && <p role="alert">{query.message}</p>}
+      {query.status === 'ready' && tasks.length === 0 && <p>등록된 그룹 업무가 없습니다.</p>}
+      {tasks.length > 0 && (
+        <ul className="groups-task-list">
+          {tasks.map(task => {
+            const category = inSharedTaskCategory(task, 'projects') ? sharedTaskCategories.projects.label
+              : inSharedTaskCategory(task, 'shared') ? sharedTaskCategories.shared.label : task.category
+            return (
+              <li key={task.id}>
+                <h3>{task.title}</h3>
+                <small>{category}{task.date && <> · <time dateTime={task.date}>{task.date}</time></>}</small>
+                {task.content?.trim() && <p>{task.content}</p>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </dialog>
+  )
+}
+
+export function ShareGroupsPage({ initialGroupId = '' }: { initialGroupId?: string }) {
   const user = useContext(AuthUserContext)
   const dialog = useRef<HTMLDialogElement>(null)
   const searchDialog = useRef<HTMLDialogElement>(null)
@@ -60,7 +100,8 @@ export function ShareGroupsPage() {
   const [directory, setDirectory] = useState<GroupDirectory>({ status: 'loading' })
   const [joiningGroupId, setJoiningGroupId] = useState<string | null>(null)
   const [joinError, setJoinError] = useState('')
-  const [selectedId, setSelectedId] = useState('')
+  const [selectedId, setSelectedId] = useState(initialGroupId)
+  const [taskGroup, setTaskGroup] = useState<Group | null>(null)
   const [search, setSearch] = useState('')
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -310,7 +351,12 @@ export function ShareGroupsPage() {
                   <div className="groups-summary-heading">
                     <GroupIcon tone={selected.tone} />
                     <div>
-                      <h3>{selectedGroup.name}</h3>
+                      <h3>
+                        <button className="groups-task-trigger" type="button" aria-haspopup="dialog"
+                          aria-label={`${selectedGroup.name} 업무 보기`} onClick={() => setTaskGroup(selectedGroup)}>
+                          {selectedGroup.name}
+                        </button>
+                      </h3>
                       {selectedGroup.description && <p>{selectedGroup.description}</p>}
                     </div>
                   </div>
@@ -377,6 +423,8 @@ export function ShareGroupsPage() {
               </ul>
             ))}
         </section>
+
+        {taskGroup && <GroupTasksDialog group={taskGroup} onClose={() => setTaskGroup(null)} />}
 
         <dialog ref={searchDialog} className={`groups-dialog${searchStatus || searchResults.length === 0 ? ' groups-search-empty' : ''}`}
           aria-labelledby="groups-search-title">

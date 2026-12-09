@@ -260,6 +260,33 @@ button.groups-option {
   background: #352c4966;
 }
 
+.groups-task-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+  text-align: start;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.groups-task-trigger:focus-visible { outline: 2px solid #634586; outline-offset: 3px; }
+
+.groups-tasks-dialog {
+  width: min(48rem, calc(100% - 2rem));
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.groups-tasks-dialog > header { margin-bottom: 1rem; }
+.groups-tasks-dialog h2 { font-size: 1.125rem; }
+.groups-task-list { display: grid; gap: .65rem; padding: 0; margin: 0; list-style: none; }
+.groups-task-list li { min-width: 0; padding: .75rem; border: 1px solid #e9e3ee; border-radius: .75rem; }
+.groups-task-list h3 { font-size: 1rem; }
+.groups-task-list small { color: #60576a; }
+.groups-task-list li p { margin-top: .35rem; overflow-x: auto; white-space: nowrap; }
+
 .groups-search-empty {
   width: min(20rem, calc(100% - 2rem));
   margin: auto;
