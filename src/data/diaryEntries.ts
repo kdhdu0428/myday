@@ -16,7 +16,7 @@ export type DiaryEntry = {
   diary_places?: { kakao_place_id: string; display_name: string | null }[]
 }
 
-export type DiaryPlace = { id: string; displayName: string }
+export type DiaryPlace = { id: string; displayName: string; address: string; latitude: number; longitude: number }
 
 export type DiaryStatus = 'draft' | 'completed'
 type DiaryInput = Omit<DiaryEntry, 'id' | 'status' | 'diary_places'>

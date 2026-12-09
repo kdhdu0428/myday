@@ -1,24 +1,64 @@
-import { useRef, useState, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import type { DiaryPlace } from '../data/diaryEntries'
 import { loadKakaoMaps, searchKakaoPlaces, type KakaoPlace, type KakaoSearchPage } from '../data/kakaoMaps'
 import { HomeMapPanel } from './HomeMapPanel'
 
 type SearchResult = { status: 'loading' | 'error' } | { status: 'ready'; data: KakaoSearchPage }
 
-export function DiaryPlaceSearch({ places, disabled, onChange }: {
-  places: DiaryPlace[]
+function PlaceMapPreview({ place }: { place: KakaoPlace }) {
+  const mapElement = useRef<HTMLDivElement>(null)
+  const [failed, setFailed] = useState(false)
+  const { latitude, longitude } = place
+
+  useEffect(() => {
+    const container = mapElement.current
+    if (!container) return
+    let active = true
+    let observer: ResizeObserver | undefined
+
+    void loadKakaoMaps(import.meta.env.VITE_KAKAO_MAP_JS_KEY ?? '').then(sdk => {
+      if (!active) return
+      const center = new sdk.LatLng(latitude, longitude)
+      observer = new ResizeObserver(() => {
+        if (!container.clientWidth || !container.clientHeight) return
+        container.replaceChildren()
+        try {
+          new sdk.StaticMap(container, { center, level: 3, marker: true })
+          setFailed(false)
+        } catch {
+          setFailed(true)
+        }
+      })
+      observer.observe(container)
+    }).catch(() => {
+      if (active) setFailed(true)
+    })
+
+    return () => {
+      active = false
+      observer?.disconnect()
+      container.replaceChildren()
+    }
+  }, [latitude, longitude])
+
+  return <div className="home-map-frame diary-place-map-preview">
+    <div ref={mapElement} className="home-map-canvas" role="img" aria-label={`${place.name} 위치 지도`} />
+    {failed && <p className="home-map-placeholder" role="status">지도 이미지를 불러오지 못했습니다.</p>}
+  </div>
+}
+
+export function DiaryPlaceSearch({ place, disabled, onChange }: {
+  place: DiaryPlace | null
   disabled: boolean
-  onChange: (places: DiaryPlace[]) => void
+  onChange: (place: DiaryPlace) => void
 }) {
+  const [input, setInput] = useState<string | null>(null)
   const [query, setQuery] = useState('')
-  const [showSelectedPlaces, setShowSelectedPlaces] = useState(false)
   const [result, setResult] = useState<SearchResult>()
+  const [isOpen, setIsOpen] = useState(false)
   const [showMap, setShowMap] = useState(false)
-  const [candidate, setCandidate] = useState<KakaoPlace | null>(null)
-  const [displayName, setDisplayName] = useState('')
+  const [selectedPlace, setSelectedPlace] = useState<KakaoPlace | null>(null)
   const [page, setPage] = useState(1)
-  const dialog = useRef<HTMLDialogElement>(null)
-  const popupQuery = useRef<HTMLInputElement>(null)
   const activeRequest = useRef<AbortController>(null)
   const keyword = useRef('')
 
@@ -37,74 +77,69 @@ export function DiaryPlaceSearch({ places, disabled, onChange }: {
     }
   }
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>, searchInput: string) {
     event.preventDefault()
     if (disabled) return
-    keyword.current = query.trim()
+    keyword.current = searchInput.trim()
     const emptyQuery = !keyword.current
     setShowMap(emptyQuery)
-    setCandidate(null)
+    setSelectedPlace(null)
     setPage(1)
-    if (!dialog.current?.open) dialog.current?.showModal()
+    setIsOpen(true)
     if (!emptyQuery) void search(1)
   }
 
-  function clearSearch() {
+  const appliedName = place?.displayName ?? ''
+  const inputValue = input ?? appliedName
+  const resultPlaces = result?.status === 'ready' ? result.data.places : []
+  const previewPlace = selectedPlace ?? resultPlaces[0]
+  const canConfirm = !disabled && !!selectedPlace?.id && !!selectedPlace.name
+
+  function closePopup() {
+    setIsOpen(false)
     activeRequest.current?.abort()
-    keyword.current = ''
     setQuery('')
-    setShowSelectedPlaces(false)
     setResult(undefined)
-    setCandidate(null)
-    setPage(1)
-    popupQuery.current?.focus()
+    setSelectedPlace(null)
   }
 
-  function confirmPlace(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const name = displayName.trim()
-    if (!candidate || !name || disabled || places.some(place => place.id === candidate.id)) return
-    onChange([...places, { id: candidate.id, displayName: name }])
-    setShowSelectedPlaces(true)
-    dialog.current?.close()
+  function confirmPlace() {
+    if (!selectedPlace || !canConfirm) return
+    const { id, name, address, latitude, longitude } = selectedPlace
+    onChange({ id, displayName: name, address, latitude, longitude })
+    setInput(null)
+    closePopup()
   }
-
-  const selectedNames = showSelectedPlaces ? places.map(place => place.displayName).join(', ') : ''
 
   return (
     <section className="diary-places" aria-labelledby="diary-places-title">
       <label id="diary-places-title" htmlFor="diary-place-query">방문 장소 <small>(선택)</small></label>
-      <form className="diary-place-controls" onSubmit={submit}>
+      <form className="diary-place-controls" onSubmit={event => {
+        setQuery(inputValue)
+        submit(event, inputValue)
+      }}>
         <input id="diary-place-query" type="search" placeholder="장소명, 지역명, 주소"
-          value={selectedNames || query} title={selectedNames || undefined} disabled={disabled}
-          onFocus={event => { if (selectedNames) event.currentTarget.select() }}
-          onChange={event => {
-            setShowSelectedPlaces(false)
-            setQuery(event.target.value)
-          }} />
+          value={inputValue} title={input === null ? appliedName || undefined : undefined} disabled={disabled}
+          onFocus={event => { if (input === null && appliedName) event.currentTarget.select() }}
+          onChange={event => setInput(event.target.value)} />
         <button type="submit" className="more-button" aria-haspopup="dialog" disabled={disabled}>검색</button>
       </form>
-      <dialog ref={dialog} className="diary-map-dialog" aria-labelledby="diary-place-results-title" onClose={() => {
-        activeRequest.current?.abort()
-        setResult(undefined)
-        setShowMap(false)
-        setCandidate(null)
-        setPage(1)
-      }}>
+      {isOpen && <dialog ref={showModal} className="diary-map-dialog" aria-labelledby="diary-place-results-title"
+        onCancel={event => {
+          event.preventDefault()
+          closePopup()
+        }}>
         <div className="diary-map-header">
           <h2 id="diary-place-results-title">{showMap ? '지도' : '장소 검색 결과'}</h2>
-          <button type="button" className="more-button" onClick={() => dialog.current?.close()}>닫기</button>
+          <button type="button" className="more-button" onClick={closePopup}>닫기</button>
         </div>
         {showMap ? <HomeMapPanel /> : <>
-          <form className="diary-place-controls" onSubmit={submit}>
-            <div className="diary-popup-query">
-              <input ref={popupQuery} type="text" aria-label="장소 검색어" placeholder="장소명, 지역명, 주소"
-                value={query} onChange={event => setQuery(event.target.value)} />
-              {query && <button type="button" className="more-button" aria-label="검색어 지우기"
-                onClick={clearSearch}>×</button>}
-            </div>
+          <form className="diary-place-controls" onSubmit={event => submit(event, query)}>
+            <input type="text" aria-label="장소 검색어" placeholder="장소명, 지역명, 주소"
+              value={query} onChange={event => setQuery(event.target.value)} />
             <button type="submit" className="more-button" disabled={disabled || !query.trim()}>검색</button>
           </form>
+          {previewPlace && <PlaceMapPreview place={previewPlace} />}
           <small>장소 검색 제공 카카오맵</small>
         </>}
         {result?.status === 'loading' && <p role="status">장소를 검색하고 있습니다.</p>}
@@ -114,13 +149,10 @@ export function DiaryPlaceSearch({ places, disabled, onChange }: {
           : <>
             <ul className="diary-place-list home-map-result-list">
               {result.data.places.map(place => {
-                const selected = places.some(item => item.id === place.id)
+                const selected = selectedPlace?.id === place.id
                 return <li key={place.id}>
-                  <button type="button" disabled={disabled || selected} aria-pressed={candidate?.id === place.id}
-                    onClick={() => {
-                      if (candidate?.id !== place.id) setDisplayName('')
-                      setCandidate(place)
-                    }}>
+                  <button type="button" disabled={disabled} aria-pressed={selected}
+                    onClick={() => setSelectedPlace(place)}>
                     <strong>{place.name}{selected && ' (선택됨)'}</strong>
                     <span>{place.address || '주소 정보 없음'}</span>
                     <span>{place.category || '카테고리 정보 없음'}</span>
@@ -139,15 +171,20 @@ export function DiaryPlaceSearch({ places, disabled, onChange }: {
               }}>다음</button>
             </div>}
           </>)}
-        {!showMap && <form className="diary-place-controls diary-place-confirm" onSubmit={confirmPlace}>
-          {candidate && <>
+        {!showMap && <div className="diary-place-controls diary-place-confirm">
+          {selectedPlace && <>
             <label htmlFor="diary-place-display-name">일기에 표시할 이름</label>
-            <input id="diary-place-display-name" value={displayName} maxLength={80} required
-              onChange={event => setDisplayName(event.target.value)} />
+            <input id="diary-place-display-name" value={selectedPlace.name} readOnly />
           </>}
-          <button type="submit" className="more-button" disabled={disabled || !candidate || !displayName.trim()}>확인</button>
-        </form>}
-      </dialog>
+          <button type="button" className="more-button" disabled={!canConfirm} onClick={confirmPlace}>확인</button>
+        </div>}
+      </dialog>}
     </section>
   )
+}
+
+function showModal(dialog: HTMLDialogElement | null) {
+  if (!dialog) return
+  dialog.showModal()
+  return () => dialog.close()
 }

@@ -281,6 +281,13 @@
 
 .diary-map-header h2 { font-size: 1.15rem; }
 
+.diary-place-map-preview.home-map-frame {
+  aspect-ratio: auto;
+  min-height: 0;
+  height: 12rem;
+  margin-top: .5rem;
+}
+
 .diary-places {
   grid-column: 2;
   justify-self: center;
@@ -302,12 +309,7 @@
 
 .diary-place-controls button { flex-shrink: 0; }
 
-.diary-popup-query {
-  display: flex;
-  flex: 1;
-  min-inline-size: 0;
-  gap: .35rem;
-}
+.diary-map-dialog .diary-place-controls input { min-inline-size: 0; }
 
 .diary-place-confirm {
   align-items: center;

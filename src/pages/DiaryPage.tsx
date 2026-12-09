@@ -51,7 +51,7 @@ export function DiaryPage() {
   const [pending, setPending] = useState<DiaryStatus | 'delete' | null>(null)
   const mutationLocked = useRef(false)
   const newDiaryId = useRef<string>(null)
-  const [places, setPlaces] = useState<DiaryPlace[]>([])
+  const [place, setPlace] = useState<DiaryPlace | null>(null)
   const [storageError, setStorageError] = useState('')
   const datePicker = useRef<HTMLInputElement>(null)
   const entryDateInput = useRef<HTMLInputElement>(null)
@@ -179,7 +179,7 @@ export function DiaryPage() {
         weather: weather || null,
         emotion_diary: emotion.trim(),
         gratitude_diary: gratitude.trim(),
-      }, diaryId, editingId === null, status, places)
+      }, diaryId, editingId === null, status, place ? [place] : [])
       clearEditor()
       setShowDateError(false)
       loadDate(query.date === null ? null : entryDate)
@@ -196,7 +196,7 @@ export function DiaryPage() {
   function editDiary(entry: DiaryEntry) {
     selectEntry(null)
     newDiaryId.current = null
-    setPlaces([])
+    setPlace(null)
     setEditingEntry(entry)
     setEntryDate(entry.date)
     setEmotion(entry.emotion_diary ?? '')
@@ -208,7 +208,7 @@ export function DiaryPage() {
 
   function clearEditor() {
     newDiaryId.current = null
-    setPlaces([])
+    setPlace(null)
     setEditingEntry(null)
     setEntryDate(diaryDateKey(new Date()))
     setEmotion('')
@@ -304,8 +304,8 @@ export function DiaryPage() {
               <p id="diary-entry-date-error" role="alert">저장할 일기 날짜를 선택해 주세요.</p>
             )}
           </div>
-          {!viewing && <DiaryPlaceSearch key={editingId ?? 'new'} places={places}
-            onChange={setPlaces} disabled={pending !== null} />}
+          {!viewing && <DiaryPlaceSearch key={editingId ?? 'new'} place={place}
+            onChange={setPlace} disabled={pending !== null} />}
           <form className="diary-lookup" onSubmit={validateLookup} noValidate>
             <label htmlFor="diary-lookup-date">일기 조회</label>
             <div className="diary-lookup-controls">

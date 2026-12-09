@@ -28,6 +28,7 @@ type Places = {
 
 export type KakaoMaps = {
   Map: new (container: HTMLElement, options: { center: Coordinates; level: number; scrollwheel: boolean }) => KakaoMap
+  StaticMap: new (container: HTMLElement, options: { center: Coordinates; level: number; marker: true }) => object
   LatLng: new (latitude: number, longitude: number) => Coordinates
   LatLngBounds: new () => Bounds
   Marker: new (options: { map: KakaoMap; position: Coordinates; clickable: boolean }) => KakaoMarker
