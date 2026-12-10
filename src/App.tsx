@@ -60,22 +60,22 @@ function App() {
           sharedStatus={sharedQuery.status} priorityStatus={priorityStatus}
           priorityError={priorityError} />
         <div className="summaries">
+          <HomeMapPanel />
           <TasksCard
             total={todos?.length ?? 0}
             completed={todos?.filter(todo => todo.is_completed).length ?? 0}
             isLoading={query.status === 'loading'}
             error={query.status === 'error' ? query.message : undefined}
           />
-          <HomeMapPanel />
         </div>
         <div className="home-groups-diary">
-          <HomeGroupsPanel />
           <DiaryCard entries={diaries?.map(entry => ({
             id: entry.id,
             date: entry.date,
             title: '일기',
             body: entry.emotion_diary || entry.gratitude_diary || '',
           })) ?? []} isLoading={diaries === undefined} hasError={diaries === null} />
+          <HomeGroupsPanel />
         </div>
       </main>
     </>

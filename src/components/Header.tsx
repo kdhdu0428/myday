@@ -91,7 +91,7 @@ function UserMenu({ user }: { user: User }) {
       <div className="card header-user-panel">
         <div className="header-user-name">
           <strong>{nickname}</strong>
-          <a className="more-button header-account-link header-change-nickname" href="?view=change-nickname">닉네임 변경</a>
+          <a className="more-button header-account-link header-change-nickname" href="?view=change-nickname">회원정보 관리</a>
         </div>
         <p>{user.email}</p>
         <a className="more-button header-account-link" href="?view=recovery-code">복구 코드 발급</a>
