@@ -1,0 +1,6 @@
+{
+  "name": "my-day-holidays-local",
+  "main": "worker/local.js",
+  "compatibility_date": "2025-01-01",
+  "observability": { "enabled": false }
+}

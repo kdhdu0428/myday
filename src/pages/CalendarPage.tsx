@@ -143,7 +143,6 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const savedDiaries = useCompletedDiaries(!isShared)
   const { isPending: isSavingTodo, run: runTodoMutation } = useTodoMutation()
   const [month, setMonth] = useState(calendarToday)
-  const holidays = useKoreanHolidays(month)
   const [selected, setSelected] = useState(+calendarToday)
   const [rangeMode, setRangeMode] = useState(false)
   const [choosingEnd, setChoosingEnd] = useState(false)
@@ -221,6 +220,7 @@ export function CalendarPage({ shared = false }: { shared?: boolean }) {
   const start = Math.min(selected, rangeEnd ?? selected)
   const end = Math.max(selected, rangeEnd ?? selected)
   const weeks = getWeeks(month)
+  const holidays = useKoreanHolidays(month, weeks)
   const sharedDayEntries = sharedDay === null ? [] : entries.filter(entry => overlaps(entry, sharedDay))
   const selectedEntries = isShared ? [] : entries.filter(entry => overlaps(entry, start, end))
   const isEditingTodo = !isShared && editor?.type === 'task'
