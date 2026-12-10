@@ -25,7 +25,7 @@ export function DeletedSharedTasks({ revision, disabled, open, groupIds, onOpenC
   const pending = useRef(false)
   const permanentDeleteDialog = useRef<HTMLDialogElement>(null)
   const confirmedIds = useRef<string[]>([])
-  const query = useSharedTasks(open, false, revision + deleteRevision, true, false)
+  const query = useSharedTasks(open, false, revision + deleteRevision, true, false, undefined, false, true)
   const rows = query.status === 'ready' ? query.rows : []
   const selectedRows = rows.filter(({ id }) => selectedIds.has(id))
   const editingVisibleRow = editing !== null && rows.some(({ id }) => id === editing.id)
@@ -169,7 +169,7 @@ export function DeletedSharedTasks({ revision, disabled, open, groupIds, onOpenC
           {query.status === 'loading' && <p role="status">삭제된 업무를 불러오는 중입니다.</p>}
           {query.status === 'error' && <p role="alert">{query.message}</p>}
           {query.status === 'ready' && !query.hasActorColumns && (
-            <p role="status">삭제한 사람의 닉네임을 표시하려면 공유 업무 데이터베이스 설정을 업데이트해야 합니다.</p>
+            <p role="status">등록한 사람과 삭제한 사람의 닉네임을 표시하려면 공유 업무 데이터베이스 설정을 업데이트해야 합니다.</p>
           )}
           {query.status === 'ready' && (
             <div className="share-deletion-groups">

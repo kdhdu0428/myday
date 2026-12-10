@@ -22,9 +22,13 @@ export type SharedTask = {
   created_at: string
   updated_at: string
   deleted_at?: string | null
-  created_by_name?: string | null
-  updated_by_name?: string | null
-  deleted_by_name?: string | null
+  actor_nicknames?: {
+    creator_recorded: boolean
+    creator_name: string | null
+    deleter_recorded: boolean
+    deleter_name: string | null
+    editor_name: string | null
+  } | null
   user_id: string | null
   is_important?: boolean
   group_id?: string | null
@@ -44,7 +48,7 @@ type SharedTaskQuery =
   | { status: 'ready'; rows: SharedTask[]; hasActorColumns: boolean }
 
 export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 0, deleted = false, includeGroupName = true,
-  groupIds?: string[], importantOnly = false) {
+  groupIds?: string[], importantOnly = false, includeActorNicknames = false) {
   const userId = useContext(AuthUserContext)?.id
   const [result, setResult] = useState<SharedTaskQuery>({ status: 'loading' })
 
@@ -62,7 +66,7 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
       const rows: SharedTask[] = []
       const pageSize = 500
       let hasDeletionColumns = true
-      let hasActorColumns = true
+      let hasActorColumns = includeActorNicknames && Boolean(userId)
       let hasGroupColumns = true
       let hasGroupName = includeGroupName
       let hasImportance = Boolean(userId)
@@ -75,9 +79,9 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
           const groupColumns = hasGroupName ? ',group_id,group_name:shared_task_group_name' : ',group_id'
           const columns = hasGroupColumns ? baseColumns + groupColumns : baseColumns
           const table = supabase.from('shared_tasks')
-          const selection = hasActorColumns
-            ? table.select(`${columns},deleted_at,created_by_name,updated_by_name,deleted_by_name`)
-            : hasDeletionColumns ? table.select(`${columns},deleted_at`) : table.select(columns)
+          const deletionColumns = hasDeletionColumns ? ',deleted_at' : ''
+          const actorColumns = hasActorColumns ? ',actor_nicknames:shared_task_actor_nicknames' : ''
+          const selection = table.select(columns + deletionColumns + actorColumns)
           const query = selection.abortSignal(requestSignal)
           if (!importantOnly) query.order('updated_at', { ascending: false })
           query.order('id')
@@ -110,11 +114,13 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
             hasGroupColumns = false
             continue
           }
-          if (error?.code === '42703' && hasActorColumns && offset === 0) {
+          if (offset === 0 && hasActorColumns && error?.code === '42703' &&
+              error.message.includes('shared_task_actor_nicknames')) {
             hasActorColumns = false
             continue
           }
-          if (error?.code === '42703' && hasDeletionColumns && offset === 0) {
+          if (error?.code === '42703' && hasDeletionColumns && offset === 0 &&
+              (error.message.includes('deleted_at') || error.message.includes('is_deleted'))) {
             if (deleted || importantOnly) {
               setResult({ status: 'error', message: importantOnly
                 ? importanceSetupMessage : '삭제된 업무를 조회하려면 데이터베이스 설정을 완료해야 합니다.' })
@@ -169,7 +175,7 @@ export function useSharedTasks(enabled: boolean, savedOnly: boolean, revision = 
       window.removeEventListener(importantTasksChangedEvent, reload)
       window.removeEventListener('storage', onStorage)
     }
-  }, [enabled, savedOnly, revision, deleted, includeGroupName, groupIds, importantOnly, userId])
+  }, [enabled, savedOnly, revision, deleted, includeGroupName, groupIds, importantOnly, includeActorNicknames, userId])
 
   function updateTaskGroup(task: SharedTaskGroupUpdate) {
     setResult((previous) => {

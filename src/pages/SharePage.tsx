@@ -35,11 +35,12 @@ type ShareItem = {
 }
 
 export function SharePage() {
-  const userId = useContext(AuthUserContext)?.id
+  const user = useContext(AuthUserContext)
+  const userId = user?.id
   const [items, setItems] = useState<ShareItem[]>([])
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const [selectedStoredIds, setSelectedStoredIds] = useState<Set<string>>(new Set())
-  const [discardedItems, setDiscardedItems] = useState<ShareItem[]>([])
+  const [discardedItems, setDiscardedItems] = useState<(ShareItem & { deletedByName: string })[]>([])
   const nextItemId = useRef(0)
   const storedItems = useRef(new Map<number, { id: string; status: SaveStatus }>())
   const saving = useRef(false)
@@ -65,7 +66,7 @@ export function SharePage() {
     ? groupOptions.groups.map(({ id }) => id)
     : undefined, [groupOptions])
   const canLoadTasks = Boolean(groupIds?.length)
-  const query = useSharedTasks(canLoadTasks, false, revision, false, false, groupIds)
+  const query = useSharedTasks(canLoadTasks, false, revision, false, false, groupIds, false, true)
   const searchText = keyword.trim().toLocaleLowerCase()
   const databaseRows = canLoadTasks && query.status === 'ready' ? query.rows : []
   const matchesSearch = (title: string, content: string | null, date: string | null) =>
@@ -246,6 +247,8 @@ export function SharePage() {
       !window.confirm(`선택한 항목 ${selectionCount}건을 삭제할까요?`)) return
 
     const storedIds = new Set(selectedRows.map(({ id }) => id))
+    const displayName = user?.user_metadata.display_name
+    const deletedByName = (typeof displayName === 'string' && displayName.trim()) || '사용자'
     for (const item of selectedLocalItems) {
       if (item.storedId) storedIds.add(item.storedId)
     }
@@ -263,7 +266,9 @@ export function SharePage() {
       }
       for (const id of removedLocalIds) storedItems.current.delete(id)
       setItems((previous) => previous.filter(({ id }) => !removedLocalIds.has(id)))
-      setDiscardedItems((previous) => [...removedLocalItems.filter(({ storedId }) => !storedId), ...previous])
+      const discarded = removedLocalItems.filter(({ storedId }) => !storedId)
+        .map((item) => ({ ...item, deletedByName }))
+      setDiscardedItems((previous) => [...discarded, ...previous])
       setSelectedIds(new Set())
       setSelectedStoredIds(new Set())
 
@@ -401,7 +406,7 @@ export function SharePage() {
               {groupIds?.length === 0 && <p className="share-list-empty">조회할 공유 업무가 없습니다.</p>}
               {canLoadTasks && query.status === 'error' && <p role="alert">{query.message}</p>}
               {canLoadTasks && query.status === 'ready' && !query.hasActorColumns && (
-                <p role="status">닉네임을 표시하려면 공유 업무 데이터베이스 설정을 업데이트해야 합니다.</p>
+                <p role="status">등록한 사람의 닉네임을 표시하려면 공유 업무 데이터베이스 설정을 업데이트해야 합니다.</p>
               )}
               {canLoadTasks && query.status === 'ready' && shareCards.map(({ id, title }) => {
                 const rows = visibleRows.filter((row) => inSharedTaskCategory(row, id))
@@ -472,7 +477,14 @@ export function SharePage() {
               <details className="task-registration-fields share-deletion-history">
                 <summary>저장 전 삭제 내역</summary>
                 <ul>
-                  {discardedItems.map(({ id, category, title }) => <li key={id}>{title} ({category})</li>)}
+                  {discardedItems.map(({ id, category, title, deletedByName }) => (
+                    <li key={id}>
+                      {title} ({category})
+                      <dl className="share-task-actors">
+                        <div><dt>삭제한 사람</dt><dd>{deletedByName}</dd></div>
+                      </dl>
+                    </li>
+                  ))}
                 </ul>
               </details>
             )}
