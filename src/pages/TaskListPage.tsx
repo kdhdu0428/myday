@@ -161,7 +161,9 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
   const groupIds = useMemo(() => showMyGroupTasks && groupOptions.status === 'ready'
     ? groupOptions.groups.map(({ id }) => id) : undefined, [showMyGroupTasks, groupOptions])
   const canLoadSharedTasks = showsSharedTasks && (!showMyGroupTasks || Boolean(groupIds?.length))
-  const regularSharedQuery = useSharedTasks(canLoadSharedTasks && !isPriority, !isSharedCategory, 0, false, true, groupIds)
+  const regularSharedQuery = useSharedTasks(
+    canLoadSharedTasks && !isPriority, !isSharedCategory, 0, false, true, groupIds, false, showMyGroupTasks,
+  )
   const importantSharedQuery = useImportantSharedTasks(isPriority && Boolean(userId))
   const sharedQuery = isPriority ? importantSharedQuery : regularSharedQuery
   const todoQuery = useTodos(usesSupabase, { live: true, importantOnly: isPriority })
@@ -529,11 +531,11 @@ export function TaskListPage({ category, selectedDate, onlyMyGroups }: {
                                     <>
                                       <SharedTaskGroupDialog task={row} userId={userId} options={groupOptions}
                                         onSaved={sharedQuery.updateTaskGroup} />
-                                      <SharedTaskActors task={row} />
+                                      <SharedTaskActors task={row} showCreator={!showMyGroupTasks} />
                                     </>
                                   )}
                                 </div>
-                                {isSharedCategory || isPriority ? <SharedTaskListDetails task={row} /> : (
+                                {isSharedCategory || isPriority ? <SharedTaskListDetails task={row} showCreator={showMyGroupTasks} /> : (
                                   <>
                                     {row.date ? <time dateTime={row.date}>{dateFormatter.format(new Date(row.date))}</time> : <small>날짜 미지정</small>}
                                     {row.content && <p className="task-row-details">{row.content}</p>}

@@ -481,7 +481,7 @@ export function SharePage() {
                     <li key={id}>
                       {title} ({category})
                       <dl className="share-task-actors">
-                        <div><dt>삭제한 사람</dt><dd>{deletedByName}</dd></div>
+                        <div><dt className="share-task-deleter-label">삭제한 사람</dt><dd>{deletedByName}</dd></div>
                       </dl>
                     </li>
                   ))}

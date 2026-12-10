@@ -260,6 +260,18 @@
 .share-task-actors div { display: flex; gap: .25rem; }
 .share-task-actors dd { margin: 0; }
 
+.share-list-items .share-task-creator-label,
+.task-shared-title .share-task-creator-label {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.share-task-deleter-label {
+  border: 1px solid #934240;
+  border-radius: .375rem;
+  padding-inline: .25rem;
+}
+
 .share-list-item-heading input[type='checkbox'] {
   flex: none;
   width: 1rem;
